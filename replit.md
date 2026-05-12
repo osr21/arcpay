@@ -79,9 +79,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 - EURC: `0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4` (Circle)
 
 ### Arc Network Testnet (chain ID 5042002, 0x4cef52)
-- InvoiceRegistry: `0x4A807352464599388cF423da9b74Df376d3C96db`
-- PaymentEscrow: `0xfbbB261A0d5910b50d99Cce360ea129E3724E13f` (v2 — try/catch on markPaid)
-- InvoiceNFT: `0x860dF66Fe1d9ee4612a0cbAF331A808dF93d3Bdd`
+- InvoiceRegistry: `0x64D160b7E91e78e52dFc0e8829640E32A919164C`
+- PaymentEscrow: `0xAc6F84B255910D95efC4E90D6f1dd5A3e7FCe7e2` (v3 — 30 bps protocol fee, feeTo=deployer, try/catch on markPaid)
+- InvoiceNFT: `0x6F80056564491425273A6a481EcC5DAea9D57f23`
 - USDC: `0x3600000000000000000000000000000000000000` (native system contract, ERC-20 interface, 6 decimals)
 - EURC: `0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a` (Circle)
 - Explorer: https://testnet.arcscan.app

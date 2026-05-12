@@ -274,26 +274,43 @@ export default function PayPage() {
                     </span>
                   </div>
 
-                  {/* Balance */}
-                  {isConnected && (
-                    <div style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 10, padding: 14 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
+                  {/* Fee + Balance breakdown */}
+                  <div style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 10, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                    {(() => {
+                      const amt = parseFloat(invoice.amount ?? "0");
+                      const fee = amt * 0.003; // 30 bps = 0.30%
+                      const payeeGets = amt - fee;
+                      return (
+                        <>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                            <span style={{ color: "var(--arc-muted)" }}>Invoice amount</span>
+                            <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: "var(--arc-white)" }}>{formatCurrency(invoice.amount, currency)}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                            <span style={{ color: "var(--arc-muted)" }}>Protocol fee <span style={{ color: "var(--arc-muted-2)", fontSize: 10 }}>(0.30%)</span></span>
+                            <span style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-muted)" }}>−{formatCurrency(fee.toFixed(6), currency)}</span>
+                          </div>
+                          <div style={{ borderTop: "1px solid var(--arc-border)", paddingTop: 8, display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                            <span style={{ color: "var(--arc-muted)" }}>Payee receives</span>
+                            <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 700, color: "var(--arc-teal)" }}>{formatCurrency(payeeGets.toFixed(6), currency)}</span>
+                          </div>
+                        </>
+                      );
+                    })()}
+                    {isConnected && (
+                      <div style={{ borderTop: "1px solid var(--arc-border)", paddingTop: 8, display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                         <span style={{ color: "var(--arc-muted)" }}>Your {currency} balance</span>
-                        <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: "var(--arc-white)" }}>
+                        <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: insufficientBalance ? "var(--arc-danger)" : "var(--arc-white)" }}>
                           {isBalanceLoading ? <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} /> : balance !== null ? formatCurrency(balance, currency) : "—"}
                         </span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                        <span style={{ color: "var(--arc-muted)" }}>Amount due</span>
-                        <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: "var(--arc-white)" }}>{formatCurrency(invoice.amount, currency)}</span>
-                      </div>
-                      {insufficientBalance && (
-                        <p style={{ fontSize: 11, color: "var(--arc-danger)", margin: "8px 0 0" }}>
-                          Insufficient balance. Get testnet {currency} from the Circle faucet.
-                        </p>
-                      )}
-                    </div>
-                  )}
+                    )}
+                    {insufficientBalance && (
+                      <p style={{ fontSize: 11, color: "var(--arc-danger)", margin: "4px 0 0" }}>
+                        Insufficient balance. Get testnet {currency} from the Circle faucet.
+                      </p>
+                    )}
+                  </div>
 
                   {/* Step progress */}
                   {step !== "idle" && step !== "error" && (
@@ -395,7 +412,7 @@ export default function PayPage() {
         <footer style={{ borderTop: "1px solid var(--arc-border)", padding: "16px 0", textAlign: "center" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontFamily: "'Space Mono', monospace", color: "var(--arc-muted-2)" }}>
             <Lock size={11} />
-            <span>ArcPay escrow contract · 0xfbbB…3Bdd · Arc Testnet</span>
+            <span>ArcPay escrow contract · 0xAc6F…e7e2 · Arc Testnet</span>
           </div>
         </footer>
       </div>
