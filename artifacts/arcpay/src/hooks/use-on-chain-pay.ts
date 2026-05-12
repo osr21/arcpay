@@ -8,6 +8,27 @@
  */
 import { useState, useCallback } from "react";
 import { decodeEventLog, type TransactionReceipt } from "viem";
+import {
+  getPublicClient,
+  getWalletClient,
+  getDeployedAddresses,
+  getGasOverrides,
+  getExplorerUrl,
+  parseStablecoin,
+  contractsDeployed,
+} from "@/lib/onchain";
+import { PaymentEscrowABI, ERC20ABI, InvoiceNFTABI } from "@workspace/contract-abis";
+
+const RECEIPT_OPTS = { pollingInterval: 1000, timeout: 300_000 } as const;
+
+// Explicit gas limits — avoids relying on eth_estimateGas which can fail on
+// uncommon chains, causing the transaction to be dropped from the mempool.
+const GAS_LIMITS = {
+  approve:      BigInt(120_000),
+  fundEscrow:   BigInt(350_000),
+  releaseEscrow: BigInt(300_000),
+  mintNFT:      BigInt(350_000),
+} as const;
 
 function assertSuccess(receipt: TransactionReceipt, label: string) {
   if (receipt.status !== "success") {
@@ -15,15 +36,20 @@ function assertSuccess(receipt: TransactionReceipt, label: string) {
   }
 }
 
-import {
-  getPublicClient,
-  getWalletClient,
-  getDeployedAddresses,
-  getGasOverrides,
-  parseStablecoin,
-  contractsDeployed,
-} from "@/lib/onchain";
-import { PaymentEscrowABI, ERC20ABI, InvoiceNFTABI } from "@workspace/contract-abis";
+function humanizeError(err: unknown, txHash?: `0x${string}`): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes("User rejected") || msg.includes("user rejected")) {
+    return "Transaction rejected in wallet.";
+  }
+  if (msg.toLowerCase().includes("timed out") && txHash) {
+    const explorer = getExplorerUrl();
+    return `Transaction submitted but confirmation is taking longer than expected. Check status: ${explorer}/tx/${txHash}`;
+  }
+  if (msg.toLowerCase().includes("timed out")) {
+    return "Transaction timed out. Please check your wallet for pending transactions before retrying.";
+  }
+  return msg;
+}
 
 export type PayStep =
   | "idle"
@@ -91,6 +117,8 @@ export function useOnChainPay(): UseOnChainPayResult {
       setError(null);
       setTxHashes({});
 
+      let lastTxHash: `0x${string}` | undefined;
+
       try {
         const addresses = getDeployedAddresses();
         const tokenAddress = currency === "USDC" ? addresses.USDC : addresses.EURC;
@@ -100,7 +128,7 @@ export function useOnChainPay(): UseOnChainPayResult {
         const walletClient = await getWalletClient();
         const publicClient = await getPublicClient();
         const [account] = await walletClient.getAddresses();
-        const gas = await getGasOverrides();
+        const gasPrice = await getGasOverrides();
 
         // ── Step 1: Approve PaymentEscrow to pull tokens ──────────────────
         setStep("approving");
@@ -111,9 +139,11 @@ export function useOnChainPay(): UseOnChainPayResult {
           args: [addresses.PaymentEscrow, amountBigInt],
           account,
           chain: walletClient.chain,
-          ...gas,
+          gas: GAS_LIMITS.approve,
+          ...gasPrice,
         });
-        const approveReceipt = await publicClient.waitForTransactionReceipt({ hash: approveTxHash, pollingInterval: 1500, timeout: 90_000 });
+        lastTxHash = approveTxHash;
+        const approveReceipt = await publicClient.waitForTransactionReceipt({ hash: approveTxHash, ...RECEIPT_OPTS });
         assertSuccess(approveReceipt, "Approve");
         setTxHashes((h) => ({ ...h, approve: approveTxHash }));
         setStep("approved");
@@ -133,29 +163,27 @@ export function useOnChainPay(): UseOnChainPayResult {
           ],
           account,
           chain: walletClient.chain,
-          ...gas,
+          gas: GAS_LIMITS.fundEscrow,
+          ...gasPrice,
         });
-        const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash, pollingInterval: 1500, timeout: 90_000 });
+        lastTxHash = fundTxHash;
+        const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash, ...RECEIPT_OPTS });
         assertSuccess(fundReceipt, "Fund escrow");
         setTxHashes((h) => ({ ...h, fund: fundTxHash }));
         setStep("funded");
 
         // Parse escrowId from EscrowFunded event
-        let escrowId = BigInt(1);
+        let escrowId = BigInt(0);
         for (const log of fundReceipt.logs) {
           try {
-            const decoded = decodeEventLog({
-              abi: PaymentEscrowABI,
-              data: log.data,
-              topics: log.topics,
-            });
+            const decoded = decodeEventLog({ abi: PaymentEscrowABI, data: log.data, topics: log.topics });
             if (decoded.eventName === "EscrowFunded") {
-              const args = decoded.args as { escrowId: bigint };
-              escrowId = args.escrowId;
+              escrowId = (decoded.args as { escrowId: bigint }).escrowId;
               break;
             }
           } catch { /* skip non-matching logs */ }
         }
+        if (escrowId === BigInt(0)) throw new Error("Could not parse escrow ID from fund transaction. Please try again.");
 
         // ── Step 3: Release escrow to payee ──────────────────────────────
         setStep("releasing");
@@ -166,9 +194,11 @@ export function useOnChainPay(): UseOnChainPayResult {
           args: [escrowId],
           account,
           chain: walletClient.chain,
-          ...gas,
+          gas: GAS_LIMITS.releaseEscrow,
+          ...gasPrice,
         });
-        const releaseReceipt = await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, pollingInterval: 1500, timeout: 90_000 });
+        lastTxHash = releaseTxHash;
+        const releaseReceipt = await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, ...RECEIPT_OPTS });
         assertSuccess(releaseReceipt, "Release escrow");
         setTxHashes((h) => ({ ...h, release: releaseTxHash }));
 
@@ -180,18 +210,13 @@ export function useOnChainPay(): UseOnChainPayResult {
               address: addresses.InvoiceNFT,
               abi: InvoiceNFTABI,
               functionName: "mint",
-              args: [
-                payee,
-                BigInt(invoiceId),
-                amountBigInt,
-                tokenAddress,
-                BigInt(dueDate),
-              ],
+              args: [payee, BigInt(invoiceId), amountBigInt, tokenAddress, BigInt(dueDate)],
               account,
               chain: walletClient.chain,
-              ...gas,
+              gas: GAS_LIMITS.mintNFT,
+              ...gasPrice,
             });
-            await publicClient.waitForTransactionReceipt({ hash: mintTxHash, pollingInterval: 1500, timeout: 90_000 });
+            await publicClient.waitForTransactionReceipt({ hash: mintTxHash, ...RECEIPT_OPTS });
             setTxHashes((h) => ({ ...h, mint: mintTxHash }));
           } catch {
             // NFT minting is optional — don't fail the whole flow
@@ -201,12 +226,7 @@ export function useOnChainPay(): UseOnChainPayResult {
         setStep("confirmed");
         onSuccess?.(releaseTxHash);
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(
-          msg.includes("User rejected") || msg.includes("user rejected")
-            ? "Transaction rejected in wallet."
-            : msg
-        );
+        setError(humanizeError(err, lastTxHash));
         setStep("error");
       }
     },

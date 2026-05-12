@@ -164,8 +164,11 @@ export function contractsDeployed(): boolean {
 }
 
 /**
- * Returns EIP-1559 gas overrides with a 2× multiplier on the live base fee.
- * Spread into every writeContract call so the wallet never under-bids.
+ * Returns EIP-1559 gas overrides with a 3× multiplier on the live base fee.
+ * Arc Testnet has sub-second block times — if a tx is still pending after 1s
+ * the gas price is almost certainly below the mempool minimum.
+ * We also fetch gasPrice directly as a secondary source since estimateFeesPerGas
+ * can return stale values on lesser-known chains.
  */
 export async function getGasOverrides(): Promise<{
   maxFeePerGas: bigint;
@@ -173,14 +176,23 @@ export async function getGasOverrides(): Promise<{
 }> {
   try {
     const publicClient = await getPublicClient();
-    const fees = await publicClient.estimateFeesPerGas();
+
+    // Fetch both independently and take the max for safety
+    const [fees, gasPrice] = await Promise.all([
+      publicClient.estimateFeesPerGas().catch(() => null),
+      publicClient.getGasPrice().catch(() => null),
+    ]);
+
+    const baseFee = fees?.maxFeePerGas ?? gasPrice ?? BigInt(20e9);
+    const priority = fees?.maxPriorityFeePerGas ?? BigInt(2e9);
+
     return {
-      maxFeePerGas: (fees.maxFeePerGas ?? BigInt(50e9)) * 2n,
-      maxPriorityFeePerGas: (fees.maxPriorityFeePerGas ?? BigInt(2e9)) * 2n,
+      maxFeePerGas: baseFee * 3n,
+      maxPriorityFeePerGas: priority * 3n,
     };
   } catch {
-    // Fallback: 100 Gwei max fee, 4 Gwei priority
-    return { maxFeePerGas: BigInt(100e9), maxPriorityFeePerGas: BigInt(4e9) };
+    // Fallback: 150 Gwei max fee, 6 Gwei priority
+    return { maxFeePerGas: BigInt(150e9), maxPriorityFeePerGas: BigInt(6e9) };
   }
 }
 
