@@ -104,12 +104,15 @@ contract PaymentEscrow {
         e.status = EscrowStatus.Released;
         e.releasedAt = block.timestamp;
 
-        IERC20(e.token).transfer(e.payee, e.amount);
+        bool transferred = IERC20(e.token).transfer(e.payee, e.amount);
+        require(transferred, "PaymentEscrow: token transfer failed");
 
-        invoiceRegistry.markPaid(
+        // Best-effort registry update — never block the payment if the registry
+        // doesn't recognise the invoiceId (e.g. invoice not yet registered on-chain).
+        try invoiceRegistry.markPaid(
             e.invoiceId,
             bytes32(uint256(uint160(address(this))))
-        );
+        ) {} catch {}
 
         emit EscrowReleased(escrowId, e.invoiceId, e.payee, e.amount);
     }

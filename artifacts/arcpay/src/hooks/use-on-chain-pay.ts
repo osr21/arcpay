@@ -7,7 +7,14 @@
  * Step 4 — mint NFT: InvoiceNFT.mint(payee, invoiceId, amount, token, dueDate)  [optional]
  */
 import { useState, useCallback } from "react";
-import { decodeEventLog } from "viem";
+import { decodeEventLog, type TransactionReceipt } from "viem";
+
+function assertSuccess(receipt: TransactionReceipt, label: string) {
+  if (receipt.status !== "success") {
+    throw new Error(`${label} transaction reverted (tx: ${receipt.transactionHash})`);
+  }
+}
+
 import {
   getPublicClient,
   getWalletClient,
@@ -106,7 +113,8 @@ export function useOnChainPay(): UseOnChainPayResult {
           chain: walletClient.chain,
           ...gas,
         });
-        await publicClient.waitForTransactionReceipt({ hash: approveTxHash, pollingInterval: 1500, timeout: 90_000 });
+        const approveReceipt = await publicClient.waitForTransactionReceipt({ hash: approveTxHash, pollingInterval: 1500, timeout: 90_000 });
+        assertSuccess(approveReceipt, "Approve");
         setTxHashes((h) => ({ ...h, approve: approveTxHash }));
         setStep("approved");
 
@@ -128,6 +136,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           ...gas,
         });
         const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash, pollingInterval: 1500, timeout: 90_000 });
+        assertSuccess(fundReceipt, "Fund escrow");
         setTxHashes((h) => ({ ...h, fund: fundTxHash }));
         setStep("funded");
 
@@ -159,7 +168,8 @@ export function useOnChainPay(): UseOnChainPayResult {
           chain: walletClient.chain,
           ...gas,
         });
-        await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, pollingInterval: 1500, timeout: 90_000 });
+        const releaseReceipt = await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, pollingInterval: 1500, timeout: 90_000 });
+        assertSuccess(releaseReceipt, "Release escrow");
         setTxHashes((h) => ({ ...h, release: releaseTxHash }));
 
         // ── Step 4: Mint InvoiceNFT receipt (optional) ────────────────────
