@@ -1,0 +1,15 @@
+{
+  "network": "sepolia",
+  "chainId": "11155111",
+  "deployedAt": "2026-05-12T06:05:49.123Z",
+  "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "contracts": {
+    "InvoiceRegistry": "0xa77710C5d06A829809b8149C602C71654a9F40bD",
+    "PaymentEscrow": "0xC45A6938Fd656Ed48021A6C611396BF18b3C8EaA",
+    "InvoiceNFT": "0x1e7e5166029e287ca6264456b88d200d1118289D"
+  },
+  "tokens": {
+    "USDC": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "EURC": "0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4"
+  }
+}
