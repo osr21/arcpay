@@ -20,7 +20,6 @@ const TOKEN_ADDRESSES: Record<string, { usdc: string; eurc: string }> = {
 };
 
 async function deployMockToken(name: string, symbol: string, decimals: number) {
-  // Minimal ERC-20 mock for local testing
   const MockToken = await ethers.getContractFactory("MockERC20");
   const token = await MockToken.deploy(name, symbol, decimals);
   await token.waitForDeployment();
@@ -55,7 +54,7 @@ async function main() {
     console.log(`   EURC: ${eurcAddress}`);
   }
 
-  // Deploy InvoiceRegistry
+  // ── Deploy InvoiceRegistry ────────────────────────────────────────────────
   console.log("\n📄 Deploying InvoiceRegistry...");
   const InvoiceRegistry = await ethers.getContractFactory("InvoiceRegistry");
   const invoiceRegistry = await InvoiceRegistry.deploy(usdcAddress, eurcAddress);
@@ -63,7 +62,7 @@ async function main() {
   const registryAddress = await invoiceRegistry.getAddress();
   console.log(`   ✅ InvoiceRegistry: ${registryAddress}`);
 
-  // Deploy PaymentEscrow (depends on InvoiceRegistry)
+  // ── Deploy PaymentEscrow ──────────────────────────────────────────────────
   console.log("\n🔒 Deploying PaymentEscrow...");
   const PaymentEscrow = await ethers.getContractFactory("PaymentEscrow");
   const paymentEscrow = await PaymentEscrow.deploy(registryAddress);
@@ -71,7 +70,13 @@ async function main() {
   const escrowAddress = await paymentEscrow.getAddress();
   console.log(`   ✅ PaymentEscrow: ${escrowAddress}`);
 
-  // Deploy InvoiceNFT
+  // ── Authorize escrow in registry ──────────────────────────────────────────
+  console.log("\n🔗 Authorizing PaymentEscrow in InvoiceRegistry...");
+  const setEscrowTx = await invoiceRegistry.setAuthorizedEscrow(escrowAddress);
+  await setEscrowTx.wait();
+  console.log(`   ✅ PaymentEscrow authorized to call markPaid`);
+
+  // ── Deploy InvoiceNFT ─────────────────────────────────────────────────────
   console.log("\n🖼️  Deploying InvoiceNFT...");
   const InvoiceNFT = await ethers.getContractFactory("InvoiceNFT");
   const invoiceNFT = await InvoiceNFT.deploy();
@@ -79,7 +84,7 @@ async function main() {
   const nftAddress = await invoiceNFT.getAddress();
   console.log(`   ✅ InvoiceNFT: ${nftAddress}`);
 
-  // Write deployment addresses
+  // ── Write deployment record ───────────────────────────────────────────────
   const deployment = {
     network: networkName,
     chainId: (await ethers.provider.getNetwork()).chainId.toString(),
@@ -103,28 +108,24 @@ async function main() {
   fs.writeFileSync(outFile, JSON.stringify(deployment, null, 2));
   console.log(`\n📝 Addresses written to: deployments/${networkName}.json`);
 
-  // Also write a .env snippet for the frontend
-  const envSnippet = `
-# ArcPay contract addresses — ${networkName} (deployed ${deployment.deployedAt})
+  // ── Write frontend .env snippet ───────────────────────────────────────────
+  const envSnippet = `# ArcPay contract addresses — ${networkName} (deployed ${deployment.deployedAt})
 VITE_CHAIN_ID=${deployment.chainId}
 VITE_INVOICE_REGISTRY_ADDRESS=${registryAddress}
 VITE_PAYMENT_ESCROW_ADDRESS=${escrowAddress}
 VITE_INVOICE_NFT_ADDRESS=${nftAddress}
 VITE_USDC_ADDRESS=${usdcAddress}
-VITE_EURC_ADDRESS=${eurcAddress}
-`.trim();
+VITE_EURC_ADDRESS=${eurcAddress}`;
 
   fs.writeFileSync(path.join(outDir, `${networkName}.env`), envSnippet);
-  console.log(`📋 Frontend .env snippet written to: deployments/${networkName}.env`);
+  console.log(`📋 Frontend .env snippet: deployments/${networkName}.env`);
 
-  console.log(`\n✅ All contracts deployed successfully on ${networkName}!\n`);
-  console.log("Next steps:");
+  console.log(`\n✅ All contracts deployed on ${networkName}!\n`);
   if (networkName === "hardhat" || networkName === "localhost") {
-    console.log("  1. Copy deployments/localhost.env → artifacts/arcpay/.env.local");
-    console.log("  2. Run the frontend: pnpm --filter @workspace/arcpay run dev");
+    console.log("  Next: cp contracts/deployments/localhost.env artifacts/arcpay/.env.local");
   } else {
-    console.log(`  1. Copy deployments/${networkName}.env → artifacts/arcpay/.env.local`);
-    console.log(`  2. Verify contracts: npx hardhat verify --network ${networkName} ${registryAddress} ${usdcAddress} ${eurcAddress}`);
+    console.log(`  Next: cp contracts/deployments/${networkName}.env artifacts/arcpay/.env.local`);
+    console.log(`  Verify: npx hardhat verify --network ${networkName} ${registryAddress} ${usdcAddress} ${eurcAddress}`);
   }
 
   return deployment;

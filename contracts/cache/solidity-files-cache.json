@@ -38,8 +38,8 @@
       ]
     },
     "/home/runner/workspace/contracts/src/InvoiceRegistry.sol": {
-      "lastModificationDate": 1778564147473,
-      "contentHash": "54bcbf496d888fb4ff93787d1ff0c809",
+      "lastModificationDate": 1778565205882,
+      "contentHash": "19b71be3771f5a6f5b490fd4af4d675c",
       "sourceName": "src/InvoiceRegistry.sol",
       "solcConfig": {
         "version": "0.8.20",

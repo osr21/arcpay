@@ -92,6 +92,27 @@ export const InvoiceRegistryABI = [
     stateMutability: "view",
   },
   {
+    type: "function",
+    name: "owner",
+    inputs: [],
+    outputs: [{ type: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "authorizedEscrow",
+    inputs: [],
+    outputs: [{ type: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "setAuthorizedEscrow",
+    inputs: [{ name: "escrow", type: "address" }],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
     type: "event",
     name: "InvoiceCreated",
     inputs: [

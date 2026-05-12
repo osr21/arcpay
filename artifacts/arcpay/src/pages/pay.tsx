@@ -16,17 +16,15 @@ import { useOnChainPay, type PayStep } from "@/hooks/use-on-chain-pay";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { contractsDeployed } from "@/lib/onchain";
 
-// ── Labels for each step ─────────────────────────────────────────────────────
+// ── Step definitions ─────────────────────────────────────────────────────────
 
-const STEP_BUTTON_LABEL: Partial<Record<PayStep, string>> = {
-  approving: "Step 1/3 — Approving...",
-  approved: "Step 2/3 — Funding escrow...",
-  funding: "Step 2/3 — Funding escrow...",
-  funded: "Step 3/3 — Releasing...",
-  releasing: "Step 3/3 — Releasing...",
-};
-
-const ALL_STEPS: PayStep[] = ["approving", "approved", "funding", "funded", "releasing", "confirmed"];
+const ALL_STEPS: PayStep[] = [
+  "approving", "approved",
+  "funding", "funded",
+  "releasing",
+  "minting",
+  "confirmed",
+];
 
 const STEP_LABEL: Record<PayStep, string> = {
   idle: "",
@@ -35,11 +33,24 @@ const STEP_LABEL: Record<PayStep, string> = {
   funding: "Lock funds in escrow",
   funded: "Escrow funded",
   releasing: "Release to payee",
+  minting: "Mint receipt NFT",
   confirmed: "Payment confirmed",
   error: "",
 };
 
-// ── Component ─────────────────────────────────────────────────────────────────
+const STEP_TX_KEY: Partial<Record<PayStep, keyof ReturnType<typeof useOnChainPay>["txHashes"]>> = {
+  approved: "approve",
+  funded: "fund",
+  confirmed: "release",
+  minting: "mint",
+};
+
+const BUTTON_LABEL: Partial<Record<PayStep, string>> = {
+  approving: "Step 1/4 — Approving...",
+  funding:   "Step 2/4 — Funding escrow...",
+  releasing: "Step 3/4 — Releasing...",
+  minting:   "Step 4/4 — Minting NFT...",
+};
 
 export default function PayPage() {
   const [, params] = useRoute("/pay/:id");
@@ -58,8 +69,7 @@ export default function PayPage() {
     useTokenBalance(address as `0x${string}` | null, currency);
 
   const payInvoice = usePayInvoice();
-  const isPaying = ["approving", "approved", "funding", "funded", "releasing"].includes(step);
-
+  const isPaying = ["approving", "approved", "funding", "funded", "releasing", "minting"].includes(step);
   const isContractsDeployed = contractsDeployed();
 
   const explorerBase = isArcChain
@@ -70,11 +80,17 @@ export default function PayPage() {
     if (!invoice || !address) return;
     if (step === "error") { reset(); return; }
 
+    // Parse dueDate as unix timestamp if present
+    const dueDate = invoice.dueDate
+      ? Math.floor(new Date(invoice.dueDate).getTime() / 1000)
+      : 0;
+
     await pay({
       invoiceId: invoice.id,
       payee: invoice.fromAddress as `0x${string}`,
       amount: invoice.amount,
       currency,
+      dueDate,
       onSuccess: (txHash) => {
         payInvoice.mutate(
           { id, data: { fromAddress: address, txHash, sourceChain: "arc" } },
@@ -93,7 +109,7 @@ export default function PayPage() {
     });
   };
 
-  // ── Loading ────────────────────────────────────────────────────────────────
+  // ── Loading / not found ───────────────────────────────────────────────────
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -118,7 +134,6 @@ export default function PayPage() {
   const insufficientBalance = balance !== null && parseFloat(balance) < parseFloat(invoice.amount);
   const stepIndex = ALL_STEPS.indexOf(step);
 
-  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-secondary/30 flex flex-col">
       {/* Header */}
@@ -143,7 +158,7 @@ export default function PayPage() {
       <main className="flex-1 flex items-center justify-center p-4 md:p-8">
         <div className="w-full max-w-4xl grid gap-8 md:grid-cols-5 items-start">
 
-          {/* ── Invoice summary ─────────────────────────────────────────────── */}
+          {/* ── Invoice summary ─────────────────────────────────────────── */}
           <div className="md:col-span-3 space-y-6">
             <div>
               <InvoiceStatusBadge status={invoice.status} />
@@ -201,17 +216,17 @@ export default function PayPage() {
             </Card>
           </div>
 
-          {/* ── Payment widget ──────────────────────────────────────────────── */}
+          {/* ── Payment widget ──────────────────────────────────────────── */}
           <div className="md:col-span-2">
             <Card className="sticky top-24 shadow-md border-primary/20 border-2">
               <CardHeader className="bg-primary/5 pb-4">
                 <CardTitle className="text-lg">Payment Settlement</CardTitle>
                 <CardDescription>
-                  {isContractsDeployed ? "Live on-chain settlement" : "Contracts not yet deployed"}
+                  {isContractsDeployed ? "Live on-chain settlement via Arc Network" : "Contracts not yet deployed"}
                 </CardDescription>
               </CardHeader>
 
-              {/* ── Paid ── */}
+              {/* ── Already paid ── */}
               {invoice.status === "paid" ? (
                 <CardContent className="pt-6 text-center space-y-4">
                   <div className="mx-auto w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
@@ -247,14 +262,14 @@ export default function PayPage() {
                       <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300">
                         <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
                         <span>
-                          Smart contracts not yet deployed. Run the Hardhat deploy script and set{" "}
+                          Contracts not yet deployed. Run the Hardhat deploy script and set{" "}
                           <code className="font-mono">VITE_INVOICE_REGISTRY_ADDRESS</code> in{" "}
                           <code className="font-mono">.env.local</code>.
                         </span>
                       </div>
                     )}
 
-                    {/* Network info */}
+                    {/* Network row */}
                     <div className="flex items-center justify-between text-xs text-muted-foreground border rounded-md p-3 bg-muted/30">
                       <span>Settlement network</span>
                       <span className="font-medium text-foreground flex items-center gap-1.5">
@@ -263,7 +278,7 @@ export default function PayPage() {
                       </span>
                     </div>
 
-                    {/* Wallet balance */}
+                    {/* Balance */}
                     {isConnected && (
                       <div className="bg-muted p-4 rounded-lg space-y-2 border">
                         <div className="flex justify-between items-center text-sm">
@@ -273,16 +288,12 @@ export default function PayPage() {
                               <Loader2 className="h-3 w-3 animate-spin inline" />
                             ) : balance !== null ? (
                               formatCurrency(balance, currency)
-                            ) : (
-                              "—"
-                            )}
+                            ) : "—"}
                           </span>
                         </div>
                         <div className="flex justify-between items-center text-sm">
                           <span className="text-muted-foreground">Amount due</span>
-                          <span className="font-mono font-medium">
-                            {formatCurrency(invoice.amount, currency)}
-                          </span>
+                          <span className="font-mono font-medium">{formatCurrency(invoice.amount, currency)}</span>
                         </div>
                         {insufficientBalance && (
                           <p className="text-xs text-red-500 pt-1">
@@ -299,8 +310,8 @@ export default function PayPage() {
                           const isDone = i < stepIndex || step === "confirmed";
                           const isActive = s === step;
                           const isPending = !isDone && !isActive;
-                          const txKey = s === "approved" ? "approve" : s === "funded" ? "fund" : s === "confirmed" ? "release" : null;
-                          const txHash = txKey ? txHashes[txKey as keyof typeof txHashes] : undefined;
+                          const txKey = STEP_TX_KEY[s];
+                          const txHash = txKey ? txHashes[txKey] : undefined;
                           return (
                             <div
                               key={s}
@@ -322,12 +333,8 @@ export default function PayPage() {
                               )}
                               <span className="flex-1">{STEP_LABEL[s]}</span>
                               {isDone && txHash && (
-                                <a
-                                  href={`${explorerBase}${txHash}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-primary hover:underline ml-auto"
-                                >
+                                <a href={`${explorerBase}${txHash}`} target="_blank" rel="noreferrer"
+                                  className="text-primary hover:underline ml-auto">
                                   Tx ↗
                                 </a>
                               )}
@@ -348,12 +355,14 @@ export default function PayPage() {
 
                   <CardFooter className="flex-col gap-3 pt-2 pb-6 px-6">
                     {step === "confirmed" ? (
-                      /* ── Success state ── */
                       <div className="w-full text-center space-y-3">
                         <div className="mx-auto w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
                           <CheckCircle2 className="h-6 w-6 text-green-600" />
                         </div>
                         <p className="text-sm font-medium">Payment settled on-chain!</p>
+                        {txHashes.mint && (
+                          <p className="text-xs text-muted-foreground">Receipt NFT minted to payee.</p>
+                        )}
                         {txHashes.release && (
                           <Button variant="outline" size="sm" className="gap-2" asChild>
                             <a href={`${explorerBase}${txHashes.release}`} target="_blank" rel="noreferrer">
@@ -364,19 +373,16 @@ export default function PayPage() {
                         )}
                       </div>
                     ) : !isConnected ? (
-                      /* ── Not connected ── */
                       <Button className="w-full h-12 text-base gap-2" onClick={connect}>
                         <Wallet className="h-5 w-5" />
                         Connect Wallet to Pay
                       </Button>
                     ) : !isArcChain && isContractsDeployed ? (
-                      /* ── Wrong chain ── */
                       <Button variant="outline" className="w-full h-12 text-base gap-2" onClick={switchToArc}>
                         <RefreshCw className="h-4 w-4" />
                         Switch to Arc Network
                       </Button>
                     ) : (
-                      /* ── Pay button ── */
                       <Button
                         className="w-full h-12 text-base group"
                         onClick={handlePay}
@@ -385,7 +391,7 @@ export default function PayPage() {
                         {isPaying ? (
                           <>
                             <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                            {STEP_BUTTON_LABEL[step] ?? "Processing..."}
+                            {BUTTON_LABEL[step] ?? "Processing..."}
                           </>
                         ) : step === "error" ? (
                           <>

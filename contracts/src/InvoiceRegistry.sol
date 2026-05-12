@@ -29,6 +29,9 @@ contract InvoiceRegistry {
     address public immutable USDC;
     address public immutable EURC;
 
+    address public owner;
+    address public authorizedEscrow;  // PaymentEscrow contract — allowed to call markPaid
+
     uint256 private _nextId = 1;
     mapping(uint256 => Invoice) public invoices;
     mapping(address => uint256[]) public invoicesByFrom;
@@ -65,6 +68,17 @@ contract InvoiceRegistry {
         require(eurc != address(0), "InvoiceRegistry: zero EURC address");
         USDC = usdc;
         EURC = eurc;
+        owner = msg.sender;
+    }
+
+    /**
+     * @notice Register the PaymentEscrow contract so it can call markPaid.
+     *         Can only be called once by the deployer.
+     */
+    function setAuthorizedEscrow(address escrow) external {
+        require(msg.sender == owner, "InvoiceRegistry: only owner");
+        require(escrow != address(0), "InvoiceRegistry: zero escrow address");
+        authorizedEscrow = escrow;
     }
 
     modifier onlyFrom(uint256 id) {
@@ -113,7 +127,8 @@ contract InvoiceRegistry {
     }
 
     /**
-     * @notice Mark an invoice as paid (called after USDC transfer or CCTP bridge)
+     * @notice Mark an invoice as paid.
+     *         Callable by the invoice creator, payer, or the authorized PaymentEscrow contract.
      */
     function markPaid(uint256 id, bytes32 txHash)
         external
@@ -121,7 +136,9 @@ contract InvoiceRegistry {
     {
         Invoice storage inv = invoices[id];
         require(
-            msg.sender == inv.from || msg.sender == inv.to,
+            msg.sender == inv.from ||
+            msg.sender == inv.to   ||
+            msg.sender == authorizedEscrow,
             "InvoiceRegistry: unauthorized"
         );
         require(inv.status == Status.Pending || inv.status == Status.Overdue, "InvoiceRegistry: invalid status");

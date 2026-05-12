@@ -3,7 +3,8 @@
  *
  * Step 1 — approve:  ERC20.approve(PaymentEscrow, amount)
  * Step 2 — fund:     PaymentEscrow.fundEscrow(invoiceId, payee, token, amount, 0)
- * Step 3 — release:  PaymentEscrow.releaseEscrow(escrowId)  [payer releases immediately]
+ * Step 3 — release:  PaymentEscrow.releaseEscrow(escrowId)
+ * Step 4 — mint NFT: InvoiceNFT.mint(payee, invoiceId, amount, token, dueDate)  [optional]
  */
 import { useState, useCallback } from "react";
 import { decodeEventLog } from "viem";
@@ -14,7 +15,7 @@ import {
   parseStablecoin,
   contractsDeployed,
 } from "@/lib/onchain";
-import { PaymentEscrowABI, ERC20ABI } from "@workspace/contract-abis";
+import { PaymentEscrowABI, ERC20ABI, InvoiceNFTABI } from "@workspace/contract-abis";
 
 export type PayStep =
   | "idle"
@@ -23,6 +24,7 @@ export type PayStep =
   | "funding"
   | "funded"
   | "releasing"
+  | "minting"
   | "confirmed"
   | "error";
 
@@ -30,6 +32,7 @@ export interface TxHashes {
   approve?: `0x${string}`;
   fund?: `0x${string}`;
   release?: `0x${string}`;
+  mint?: `0x${string}`;
 }
 
 export interface UseOnChainPayResult {
@@ -41,6 +44,7 @@ export interface UseOnChainPayResult {
     payee: `0x${string}`;
     amount: string;
     currency: "USDC" | "EURC";
+    dueDate?: number;
     onSuccess?: (txHash: `0x${string}`) => void;
   }) => Promise<void>;
   reset: () => void;
@@ -66,12 +70,14 @@ export function useOnChainPay(): UseOnChainPayResult {
       payee,
       amount,
       currency,
+      dueDate = 0,
       onSuccess,
     }: {
       invoiceId: number;
       payee: `0x${string}`;
       amount: string;
       currency: "USDC" | "EURC";
+      dueDate?: number;
       onSuccess?: (txHash: `0x${string}`) => void;
     }) => {
       setError(null);
@@ -81,12 +87,13 @@ export function useOnChainPay(): UseOnChainPayResult {
         const addresses = getDeployedAddresses();
         const tokenAddress = currency === "USDC" ? addresses.USDC : addresses.EURC;
         const amountBigInt = parseStablecoin(amount, 6);
+        const ZERO = "0x0000000000000000000000000000000000000000";
 
         const walletClient = await getWalletClient();
         const publicClient = await getPublicClient();
         const [account] = await walletClient.getAddresses();
 
-        // ── Step 1: Approve PaymentEscrow to pull tokens ──────────────────────
+        // ── Step 1: Approve PaymentEscrow to pull tokens ──────────────────
         setStep("approving");
         const approveTxHash = await walletClient.writeContract({
           address: tokenAddress,
@@ -100,7 +107,7 @@ export function useOnChainPay(): UseOnChainPayResult {
         setTxHashes((h) => ({ ...h, approve: approveTxHash }));
         setStep("approved");
 
-        // ── Step 2: Fund escrow ────────────────────────────────────────────────
+        // ── Step 2: Fund escrow ───────────────────────────────────────────
         setStep("funding");
         const fundTxHash = await walletClient.writeContract({
           address: addresses.PaymentEscrow,
@@ -116,14 +123,12 @@ export function useOnChainPay(): UseOnChainPayResult {
           account,
           chain: walletClient.chain,
         });
-        const fundReceipt = await publicClient.waitForTransactionReceipt({
-          hash: fundTxHash,
-        });
+        const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash });
         setTxHashes((h) => ({ ...h, fund: fundTxHash }));
         setStep("funded");
 
-        // Parse escrowId from EscrowFunded event in the receipt logs
-        let escrowId = BigInt(0);
+        // Parse escrowId from EscrowFunded event
+        let escrowId = BigInt(1);
         for (const log of fundReceipt.logs) {
           try {
             const decoded = decodeEventLog({
@@ -136,12 +141,10 @@ export function useOnChainPay(): UseOnChainPayResult {
               escrowId = args.escrowId;
               break;
             }
-          } catch {
-            // skip unrelated logs
-          }
+          } catch { /* skip non-matching logs */ }
         }
 
-        // ── Step 3: Release escrow to payee ───────────────────────────────────
+        // ── Step 3: Release escrow to payee ──────────────────────────────
         setStep("releasing");
         const releaseTxHash = await walletClient.writeContract({
           address: addresses.PaymentEscrow,
@@ -153,8 +156,33 @@ export function useOnChainPay(): UseOnChainPayResult {
         });
         await publicClient.waitForTransactionReceipt({ hash: releaseTxHash });
         setTxHashes((h) => ({ ...h, release: releaseTxHash }));
-        setStep("confirmed");
 
+        // ── Step 4: Mint InvoiceNFT receipt (optional) ────────────────────
+        if (addresses.InvoiceNFT !== ZERO) {
+          setStep("minting");
+          try {
+            const mintTxHash = await walletClient.writeContract({
+              address: addresses.InvoiceNFT,
+              abi: InvoiceNFTABI,
+              functionName: "mint",
+              args: [
+                payee,
+                BigInt(invoiceId),
+                amountBigInt,
+                tokenAddress,
+                BigInt(dueDate),
+              ],
+              account,
+              chain: walletClient.chain,
+            });
+            await publicClient.waitForTransactionReceipt({ hash: mintTxHash });
+            setTxHashes((h) => ({ ...h, mint: mintTxHash }));
+          } catch {
+            // NFT minting is optional — don't fail the whole flow
+          }
+        }
+
+        setStep("confirmed");
         onSuccess?.(releaseTxHash);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
