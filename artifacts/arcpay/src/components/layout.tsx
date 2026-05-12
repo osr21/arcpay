@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "./ui/button";
+import { ConnectWalletButton } from "./connect-wallet-button";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -55,7 +56,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </Link>
         </nav>
 
-        <div className="p-4 mt-auto border-t">
+        <div className="p-4 mt-auto border-t space-y-3">
+          <ConnectWalletButton />
           <Button 
             variant="ghost" 
             size="sm" 
@@ -69,7 +71,7 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
             Toggle Theme
           </Button>
-          <div className="mt-4 px-3 py-2 bg-secondary rounded-md text-xs text-muted-foreground">
+          <div className="px-3 py-2 bg-secondary rounded-md text-xs text-muted-foreground">
             <div className="flex items-center justify-between mb-1">
               <span className="font-semibold text-foreground">Arc Network</span>
               <span className="h-2 w-2 rounded-full bg-green-500"></span>

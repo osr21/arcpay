@@ -25,8 +25,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Loader2, Shield, ArrowLeft } from "lucide-react";
+import { Loader2, Shield, ArrowLeft, Wallet, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
+import { useWallet } from "@/contexts/wallet-context";
+import { useEffect } from "react";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -49,6 +51,7 @@ export default function InvoiceNew() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const createInvoice = useCreateInvoice();
+  const { address, isConnected, connect } = useWallet();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -57,13 +60,20 @@ export default function InvoiceNew() {
       description: "",
       amount: "",
       currency: "USDC",
-      fromAddress: "0x" + Array(40).fill("0").map(() => Math.floor(Math.random() * 16).toString(16)).join(""), // Mock default address
+      fromAddress: address ?? "",
       toAddress: "",
       toEmail: "",
       privacyEnabled: false,
       status: "pending",
     },
   });
+
+  // Keep fromAddress in sync when wallet connects / disconnects
+  useEffect(() => {
+    if (address) {
+      form.setValue("fromAddress", address);
+    }
+  }, [address, form]);
 
   function onSubmit(data: FormValues) {
     createInvoice.mutate(
@@ -100,6 +110,25 @@ export default function InvoiceNew() {
           <p className="text-muted-foreground">Generate a new cross-border stablecoin invoice.</p>
         </div>
       </div>
+
+      {/* Wallet connection banner */}
+      {!isConnected ? (
+        <div className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-4 py-3">
+          <div className="flex items-center gap-3 text-sm text-amber-800 dark:text-amber-300">
+            <Wallet className="h-4 w-4 flex-shrink-0" />
+            <span>Connect your wallet to auto-fill your sender address.</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={connect} className="border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50">
+            Connect Wallet
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-300">
+          <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+          <span>Wallet connected — your address has been filled in as the sender.</span>
+          <span className="font-mono text-xs ml-auto opacity-70">{address?.slice(0, 10)}…{address?.slice(-4)}</span>
+        </div>
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
