@@ -1,9 +1,10 @@
 import { useGetDashboardSummary, useGetDashboardActivity } from "@workspace/api-client-react";
 import { formatCurrency, formatDateTime, truncateAddress } from "@/lib/utils";
 import { Link } from "wouter";
-import { Plus, ArrowDownLeft, Clock, AlertCircle, FileText, DollarSign, Wallet, RefreshCw, Loader2 } from "lucide-react";
+import { Plus, ArrowDownLeft, Clock, AlertCircle, FileText, DollarSign, Wallet, RefreshCw, Loader2, TrendingUp } from "lucide-react";
 import { useWallet } from "@/contexts/wallet-context";
 import { useTokenBalance } from "@/hooks/use-token-balance";
+import { useProtocolFees } from "@/hooks/use-protocol-fees";
 
 const ArcBackground = () => (
   <svg style={{ position: "absolute", top: -80, right: -80, width: 700, height: 700, pointerEvents: "none", opacity: 0.03, zIndex: 0 }}
@@ -48,6 +49,8 @@ export default function Dashboard() {
     useTokenBalance(address as `0x${string}` | null, "USDC");
   const { formatted: eurcBalance, isLoading: eurcLoading, refetch: refetchEurc } =
     useTokenBalance(address as `0x${string}` | null, "EURC");
+  const { totalUsdc: feeUsdc, totalEurc: feeEurc, eventCount, isLoading: feesLoading, refetch: refetchFees } =
+    useProtocolFees();
 
   const stats = summary ? [
     { label: "Total Received", value: formatCurrency(summary.totalReceived, "USDC"), sub: `${summary.countReceived} invoices settled`, icon: STAT_ICONS.received, trend: "up" },
@@ -270,6 +273,47 @@ export default function Dashboard() {
                       </span>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Revenue Tracker */}
+            <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 12, padding: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 10, letterSpacing: "0.1em", fontWeight: 700 }}>{"{PROTOCOL REVENUE}"}</div>
+                <button onClick={refetchFees} title="Refresh" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--arc-muted-2)", padding: 2 }}>
+                  <RefreshCw size={12} />
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                <div style={{ color: "var(--arc-teal)", background: "var(--arc-teal-dim)", width: 30, height: 30, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <TrendingUp size={15} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: "var(--arc-muted)", marginBottom: 1 }}>Fees earned on-chain</div>
+                  <div style={{ fontSize: 11, color: "var(--arc-muted-2)", fontFamily: "'Space Mono', monospace" }}>{feesLoading ? "…" : `${eventCount} settlement${eventCount !== 1 ? "s" : ""}`}</div>
+                </div>
+              </div>
+              {feesLoading ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--arc-muted-2)", fontSize: 12 }}>
+                  <Loader2 size={12} style={{ animation: "spin 1s linear infinite", color: "var(--arc-teal)" }} /> Loading…
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {[
+                    { label: "USDC", amount: feeUsdc, symbol: "$" },
+                    { label: "EURC", amount: feeEurc, symbol: "€" },
+                  ].map(({ label, amount, symbol }) => (
+                    <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 8, padding: "8px 12px" }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: "var(--arc-muted)", fontFamily: "'Space Mono', monospace" }}>{label}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: amount > 0 ? "var(--arc-teal)" : "var(--arc-muted-2)", fontFamily: "'Space Mono', monospace" }}>
+                        {symbol}{amount.toFixed(4)}
+                      </span>
+                    </div>
+                  ))}
+                  <Link href="/analytics" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, color: "var(--arc-teal)", fontSize: 11, textDecoration: "none", marginTop: 2, fontWeight: 500 }}>
+                    View full analytics →
+                  </Link>
                 </div>
               )}
             </div>

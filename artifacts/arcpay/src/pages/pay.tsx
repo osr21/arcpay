@@ -3,7 +3,7 @@ import { useRoute } from "wouter";
 import { formatCurrency, formatDate, truncateAddress } from "@/lib/utils";
 import {
   Loader2, Shield, CheckCircle2, ArrowRight,
-  AlertTriangle, Wallet, ExternalLink, RefreshCw, Lock,
+  AlertTriangle, Wallet, ExternalLink, RefreshCw, Lock, Globe2,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -11,6 +11,8 @@ import { useWallet } from "@/contexts/wallet-context";
 import { useOnChainPay, type PayStep } from "@/hooks/use-on-chain-pay";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { contractsDeployed, getDeployedChainName, getExplorerUrl } from "@/lib/onchain";
+import { CctpPayModal } from "@/components/cctp-pay-modal";
+import { useState } from "react";
 
 const ALL_STEPS: PayStep[] = ["approving","approved","funding","funded","releasing","minting","confirmed"];
 
@@ -37,6 +39,7 @@ export default function PayPage() {
   const { toast } = useToast();
   const { address, isConnected, isCorrectChain, connect, switchToDeployedChain } = useWallet();
   const { step, txHashes, error, pay, reset, isDeployed } = useOnChainPay();
+  const [showCctp, setShowCctp] = useState(false);
 
   const { data: invoice, isLoading } = useGetInvoice(id, {
     query: { enabled: !!id, queryKey: getGetInvoiceQueryKey(id) },
@@ -396,6 +399,18 @@ export default function PayPage() {
                     )}
                   </div>
 
+                  {/* Cross-chain option */}
+                  {step === "idle" && (
+                    <div style={{ textAlign: "center" }}>
+                      <button
+                        onClick={() => setShowCctp(true)}
+                        style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--arc-muted)", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5, fontFamily: "'Space Grotesk', system-ui, sans-serif", padding: "4px 0" }}
+                      >
+                        <Globe2 size={13} /> Paying from Ethereum, Base, or another chain?
+                      </button>
+                    </div>
+                  )}
+
                   {/* Shield note */}
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--arc-muted-2)", fontSize: 11 }}>
                     <Shield size={12} />
@@ -416,6 +431,15 @@ export default function PayPage() {
           </div>
         </footer>
       </div>
+
+      {showCctp && invoice && (
+        <CctpPayModal
+          invoiceId={id}
+          amount={invoice.amount}
+          currency={currency}
+          onClose={() => setShowCctp(false)}
+        />
+      )}
 
       <style>{`
         @keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }

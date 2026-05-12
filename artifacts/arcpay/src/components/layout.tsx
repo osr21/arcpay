@@ -8,6 +8,7 @@ import { truncateAddress } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "/",           label: "Dashboard",       match: (l: string) => l === "/" },
   { href: "/invoices",   label: "Invoices",        match: (l: string) => l.startsWith("/invoices") },
+  { href: "/analytics",  label: "Analytics",       match: (l: string) => l === "/analytics" },
   { href: "/contracts",  label: "Smart Contracts", match: (l: string) => l === "/contracts" },
 ];
 

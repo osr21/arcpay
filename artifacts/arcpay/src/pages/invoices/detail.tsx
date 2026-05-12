@@ -1,11 +1,12 @@
 import { useGetInvoice, useUpdateInvoice, useDeleteInvoice, getGetInvoiceQueryKey, getListInvoicesQueryKey } from "@workspace/api-client-react";
 import { formatCurrency, formatDate, formatDateTime, truncateAddress } from "@/lib/utils";
 import { Link, useRoute, useLocation } from "wouter";
-import { ArrowLeft, Copy, ExternalLink, Shield, Trash2, Send, CheckCircle2, Clock, AlertCircle, Loader2, Share2 } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, Shield, Trash2, Send, CheckCircle2, Clock, AlertCircle, Loader2, Share2, Download } from "lucide-react";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { usePdfExport } from "@/hooks/use-pdf-export";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -28,6 +29,7 @@ export default function InvoiceDetail() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { exportPdf, isExporting } = usePdfExport();
 
   const { data: invoice, isLoading } = useGetInvoice(id, {
     query: { enabled: !!id, queryKey: getGetInvoiceQueryKey(id) }
@@ -110,6 +112,34 @@ export default function InvoiceDetail() {
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {/* PDF Export */}
+          <button
+            onClick={() => exportPdf({
+              invoiceNumber: invoice.invoiceNumber,
+              title: invoice.title,
+              description: invoice.description,
+              amount: invoice.amount,
+              currency: invoice.currency,
+              status: invoice.status,
+              fromAddress: invoice.fromAddress,
+              toAddress: invoice.toAddress,
+              toEmail: invoice.toEmail,
+              createdAt: invoice.createdAt,
+              dueDate: invoice.dueDate,
+              paidAt: invoice.paidAt,
+              txHash: invoice.txHash,
+              sourceChain: invoice.sourceChain,
+              privacyEnabled: invoice.privacyEnabled,
+            })}
+            disabled={isExporting}
+            style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--arc-card)", border: "1px solid var(--arc-border)", color: "var(--arc-muted)", padding: "9px 16px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif", transition: "all 0.15s" }}
+            onMouseEnter={e => { e.currentTarget.style.color = "var(--arc-white)"; e.currentTarget.style.borderColor = "var(--arc-muted-2)"; }}
+            onMouseLeave={e => { e.currentTarget.style.color = "var(--arc-muted)"; e.currentTarget.style.borderColor = "var(--arc-border)"; }}
+          >
+            {isExporting ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />}
+            {isExporting ? "Generating…" : "Export PDF"}
+          </button>
+
           {invoice.status === "draft" && (
             <button
               onClick={() => handleUpdateStatus("pending")}
