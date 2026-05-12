@@ -12,6 +12,7 @@ import {
   getPublicClient,
   getWalletClient,
   getDeployedAddresses,
+  getGasOverrides,
   parseStablecoin,
   contractsDeployed,
 } from "@/lib/onchain";
@@ -92,6 +93,7 @@ export function useOnChainPay(): UseOnChainPayResult {
         const walletClient = await getWalletClient();
         const publicClient = await getPublicClient();
         const [account] = await walletClient.getAddresses();
+        const gas = await getGasOverrides();
 
         // ── Step 1: Approve PaymentEscrow to pull tokens ──────────────────
         setStep("approving");
@@ -102,6 +104,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           args: [addresses.PaymentEscrow, amountBigInt],
           account,
           chain: walletClient.chain,
+          ...gas,
         });
         await publicClient.waitForTransactionReceipt({ hash: approveTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, approve: approveTxHash }));
@@ -122,6 +125,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           ],
           account,
           chain: walletClient.chain,
+          ...gas,
         });
         const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, fund: fundTxHash }));
@@ -153,6 +157,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           args: [escrowId],
           account,
           chain: walletClient.chain,
+          ...gas,
         });
         await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, release: releaseTxHash }));
@@ -174,6 +179,7 @@ export function useOnChainPay(): UseOnChainPayResult {
               ],
               account,
               chain: walletClient.chain,
+              ...gas,
             });
             await publicClient.waitForTransactionReceipt({ hash: mintTxHash, pollingInterval: 1500, timeout: 90_000 });
             setTxHashes((h) => ({ ...h, mint: mintTxHash }));

@@ -163,6 +163,27 @@ export function contractsDeployed(): boolean {
   return addrs.InvoiceRegistry !== "0x0000000000000000000000000000000000000000";
 }
 
+/**
+ * Returns EIP-1559 gas overrides with a 2× multiplier on the live base fee.
+ * Spread into every writeContract call so the wallet never under-bids.
+ */
+export async function getGasOverrides(): Promise<{
+  maxFeePerGas: bigint;
+  maxPriorityFeePerGas: bigint;
+}> {
+  try {
+    const publicClient = await getPublicClient();
+    const fees = await publicClient.estimateFeesPerGas();
+    return {
+      maxFeePerGas: (fees.maxFeePerGas ?? BigInt(50e9)) * 2n,
+      maxPriorityFeePerGas: (fees.maxPriorityFeePerGas ?? BigInt(2e9)) * 2n,
+    };
+  } catch {
+    // Fallback: 100 Gwei max fee, 4 Gwei priority
+    return { maxFeePerGas: BigInt(100e9), maxPriorityFeePerGas: BigInt(4e9) };
+  }
+}
+
 /** Parse a human amount string to stablecoin base units (6 decimals) */
 export function parseStablecoin(amount: string | number, decimals = 6): bigint {
   const str = String(amount);

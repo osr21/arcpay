@@ -11,6 +11,7 @@ import {
   getWalletClient,
   getPublicClient,
   getDeployedAddresses,
+  getGasOverrides,
   parseStablecoin,
   contractsDeployed,
 } from "@/lib/onchain";
@@ -85,6 +86,7 @@ export function useRegisterInvoice(): UseRegisterInvoiceResult {
       const walletClient = await getWalletClient();
       const publicClient = await getPublicClient();
       const [account] = await walletClient.getAddresses();
+      const gas = await getGasOverrides();
 
       const txHash = await walletClient.writeContract({
         address: addresses.InvoiceRegistry,
@@ -99,6 +101,7 @@ export function useRegisterInvoice(): UseRegisterInvoiceResult {
         ],
         account,
         chain: walletClient.chain,
+        ...gas,
       });
 
       const receipt = await publicClient.waitForTransactionReceipt({
