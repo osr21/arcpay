@@ -148,7 +148,11 @@ export const InvoiceRegistryABI = [
 export const PaymentEscrowABI = [
   {
     type: "constructor",
-    inputs: [{ name: "_invoiceRegistry", type: "address" }],
+    inputs: [
+      { name: "_invoiceRegistry", type: "address" },
+      { name: "_feeTo", type: "address" },
+      { name: "_feeBps", type: "uint16" },
+    ],
     stateMutability: "nonpayable",
   },
   {
@@ -157,6 +161,58 @@ export const PaymentEscrowABI = [
     inputs: [],
     outputs: [{ type: "address" }],
     stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "owner",
+    inputs: [],
+    outputs: [{ type: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "feeTo",
+    inputs: [],
+    outputs: [{ type: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "feeBps",
+    inputs: [],
+    outputs: [{ type: "uint16" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "MAX_FEE_BPS",
+    inputs: [],
+    outputs: [{ type: "uint16" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "protocolFee",
+    inputs: [{ name: "amount", type: "uint256" }],
+    outputs: [{ type: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "setFee",
+    inputs: [
+      { name: "_feeTo", type: "address" },
+      { name: "_feeBps", type: "uint16" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "transferOwnership",
+    inputs: [{ name: "newOwner", type: "address" }],
+    outputs: [],
+    stateMutability: "nonpayable",
   },
   {
     type: "function",
@@ -221,7 +277,7 @@ export const PaymentEscrowABI = [
       { name: "escrowId", type: "uint256", indexed: true },
       { name: "invoiceId", type: "uint256", indexed: true },
       { name: "payee", type: "address", indexed: false },
-      { name: "amount", type: "uint256", indexed: false },
+      { name: "payeeAmount", type: "uint256", indexed: false },
     ],
   },
   {
@@ -232,6 +288,24 @@ export const PaymentEscrowABI = [
       { name: "invoiceId", type: "uint256", indexed: true },
       { name: "payer", type: "address", indexed: false },
       { name: "amount", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "FeeCollected",
+    inputs: [
+      { name: "escrowId", type: "uint256", indexed: true },
+      { name: "feeTo", type: "address", indexed: true },
+      { name: "feeAmount", type: "uint256", indexed: false },
+      { name: "token", type: "address", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "FeeUpdated",
+    inputs: [
+      { name: "feeTo", type: "address", indexed: true },
+      { name: "feeBps", type: "uint16", indexed: false },
     ],
   },
 ] as const;

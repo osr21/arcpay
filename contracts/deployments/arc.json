@@ -1,12 +1,12 @@
 {
   "network": "arc",
   "chainId": "5042002",
-  "deployedAt": "2026-05-12T07:02:04.822Z",
+  "deployedAt": "2026-05-12T12:22:33.871Z",
   "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
   "contracts": {
-    "InvoiceRegistry": "0x4A807352464599388cF423da9b74Df376d3C96db",
-    "PaymentEscrow": "0xfbbB261A0d5910b50d99Cce360ea129E3724E13f",
-    "InvoiceNFT": "0x860dF66Fe1d9ee4612a0cbAF331A808dF93d3Bdd"
+    "InvoiceRegistry": "0x64D160b7E91e78e52dFc0e8829640E32A919164C",
+    "PaymentEscrow": "0xAc6F84B255910D95efC4E90D6f1dd5A3e7FCe7e2",
+    "InvoiceNFT": "0x6F80056564491425273A6a481EcC5DAea9D57f23"
   },
   "tokens": {
     "USDC": "0x3600000000000000000000000000000000000000",

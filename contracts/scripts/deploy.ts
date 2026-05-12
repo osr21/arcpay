@@ -63,9 +63,13 @@ async function main() {
   console.log(`   ✅ InvoiceRegistry: ${registryAddress}`);
 
   // ── Deploy PaymentEscrow ──────────────────────────────────────────────────
-  console.log("\n🔒 Deploying PaymentEscrow...");
+  // Protocol fee: 30 bps (0.30%). feeTo = deployer wallet (ArcPay treasury).
+  // Owner can update feeTo/feeBps post-deploy via setFee().
+  const FEE_TO   = deployer.address;  // ArcPay treasury — change after deploy if needed
+  const FEE_BPS  = 30;               // 0.30%
+  console.log(`\n🔒 Deploying PaymentEscrow (fee: ${FEE_BPS} bps → ${deployer.address})...`);
   const PaymentEscrow = await ethers.getContractFactory("PaymentEscrow");
-  const paymentEscrow = await PaymentEscrow.deploy(registryAddress);
+  const paymentEscrow = await PaymentEscrow.deploy(registryAddress, FEE_TO, FEE_BPS);
   await paymentEscrow.waitForDeployment();
   const escrowAddress = await paymentEscrow.getAddress();
   console.log(`   ✅ PaymentEscrow: ${escrowAddress}`);

@@ -79,6 +79,13 @@ export default function PayPage() {
 
   const insufficientBalance = balance !== null && parseFloat(balance) < parseFloat(invoice?.amount ?? "0");
 
+  // Protocol fee: 0.30% (30 bps) — matches on-chain PaymentEscrow.feeBps
+  const FEE_BPS = 30;
+  const feeAmount = invoice ? (parseFloat(invoice.amount) * FEE_BPS / 10_000) : 0;
+  const payeeReceives = invoice ? (parseFloat(invoice.amount) - feeAmount) : 0;
+  const feeFormatted = feeAmount.toFixed(2);
+  const payeeFormatted = payeeReceives.toFixed(2);
+
   // Loading
   if (isLoading) {
     return (

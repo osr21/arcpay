@@ -13,11 +13,12 @@ interface IInvoiceRegistry {
 }
 
 /**
- * @title PaymentEscrow
- * @notice Escrow contract for milestone-based invoice payments on Arc Network.
- * @dev Payers deposit USDC/EURC into escrow. Creator releases on milestone completion.
- *      Leverages Arc's sub-second finality for instant settlement confirmation.
- *      Fees paid in USDC (~$0.01/tx) — no ETH needed.
+ * @title PaymentEscrow v3 — ArcPay Protocol
+ * @notice Escrow contract with configurable protocol fee for ArcPay on Arc Network.
+ * @dev Payers deposit USDC/EURC into escrow. On release, a protocol fee is deducted
+ *      and sent to feeTo (ArcPay treasury), with the remainder going to the payee.
+ *      Fee is in basis points: 1 bps = 0.01%. Hard cap: 500 bps (5%).
+ *      Refunds always return the full amount to the payer — no fee on disputes.
  */
 contract PaymentEscrow {
     enum EscrowStatus { Funded, Released, Refunded, Disputed }
@@ -31,10 +32,15 @@ contract PaymentEscrow {
         EscrowStatus status;
         uint256 fundedAt;
         uint256 releasedAt;
-        uint256 releaseDelay;  // seconds before auto-release (0 = manual only)
+        uint256 releaseDelay;
     }
 
     IInvoiceRegistry public immutable invoiceRegistry;
+
+    address public owner;
+    address public feeTo;            // Protocol fee recipient — ArcPay treasury wallet
+    uint16  public feeBps;           // Fee in basis points, e.g. 30 = 0.30%
+    uint16  public constant MAX_FEE_BPS = 500; // Hard cap: 5%
 
     mapping(uint256 => Escrow) public escrows;
     uint256 private _nextEscrowId = 1;
@@ -47,17 +53,75 @@ contract PaymentEscrow {
         uint256 amount,
         address token
     );
-    event EscrowReleased(uint256 indexed escrowId, uint256 indexed invoiceId, address payee, uint256 amount);
-    event EscrowRefunded(uint256 indexed escrowId, uint256 indexed invoiceId, address payer, uint256 amount);
+    event EscrowReleased(
+        uint256 indexed escrowId,
+        uint256 indexed invoiceId,
+        address payee,
+        uint256 payeeAmount   // net amount after fee
+    );
+    event EscrowRefunded(
+        uint256 indexed escrowId,
+        uint256 indexed invoiceId,
+        address payer,
+        uint256 amount
+    );
+    event FeeCollected(
+        uint256 indexed escrowId,
+        address indexed feeTo,
+        uint256 feeAmount,
+        address token
+    );
+    event FeeUpdated(address indexed feeTo, uint16 feeBps);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
 
-    constructor(address _invoiceRegistry) {
-        require(_invoiceRegistry != address(0), "PaymentEscrow: zero registry address");
+    /**
+     * @param _invoiceRegistry InvoiceRegistry contract address
+     * @param _feeTo           ArcPay treasury wallet that receives protocol fees
+     * @param _feeBps          Fee in basis points (30 = 0.30%)
+     */
+    constructor(address _invoiceRegistry, address _feeTo, uint16 _feeBps) {
+        require(_invoiceRegistry != address(0), "PaymentEscrow: zero registry");
+        require(_feeTo != address(0), "PaymentEscrow: zero feeTo");
+        require(_feeBps <= MAX_FEE_BPS, "PaymentEscrow: fee exceeds max");
         invoiceRegistry = IInvoiceRegistry(_invoiceRegistry);
+        owner = msg.sender;
+        feeTo = _feeTo;
+        feeBps = _feeBps;
+    }
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "PaymentEscrow: only owner");
+        _;
+    }
+
+    /**
+     * @notice Update the protocol fee rate and recipient wallet.
+     *         Bounded to MAX_FEE_BPS (5%) — cannot be made predatory.
+     */
+    function setFee(address _feeTo, uint16 _feeBps) external onlyOwner {
+        require(_feeTo != address(0), "PaymentEscrow: zero feeTo");
+        require(_feeBps <= MAX_FEE_BPS, "PaymentEscrow: fee exceeds max");
+        feeTo = _feeTo;
+        feeBps = _feeBps;
+        emit FeeUpdated(_feeTo, _feeBps);
+    }
+
+    function transferOwnership(address newOwner) external onlyOwner {
+        require(newOwner != address(0), "PaymentEscrow: zero address");
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
+
+    /**
+     * @notice Compute the protocol fee for a given amount.
+     */
+    function protocolFee(uint256 amount) public view returns (uint256) {
+        return (amount * feeBps) / 10_000;
     }
 
     /**
      * @notice Fund escrow for an invoice — payer locks USDC/EURC.
-     *         Caller must first approve this contract to spend the token.
+     *         Caller must first ERC-20 approve this contract for `amount`.
      */
     function fundEscrow(
         uint256 invoiceId,
@@ -89,12 +153,14 @@ contract PaymentEscrow {
     }
 
     /**
-     * @notice Release escrow to payee.
-     *         Can be called by payer at any time, or anyone if releaseDelay has elapsed.
+     * @notice Release escrowed funds to payee, collecting the ArcPay protocol fee.
+     *         Callable by the payer at any time, or by anyone once releaseDelay elapses.
+     *         Payee receives: amount - protocolFee(amount).
+     *         ArcPay feeTo receives: protocolFee(amount).
      */
     function releaseEscrow(uint256 escrowId) external {
         Escrow storage e = escrows[escrowId];
-        require(e.status == EscrowStatus.Funded, "PaymentEscrow: not in funded state");
+        require(e.status == EscrowStatus.Funded, "PaymentEscrow: not funded");
         require(
             msg.sender == e.payer ||
             (e.releaseDelay > 0 && block.timestamp >= e.fundedAt + e.releaseDelay),
@@ -104,25 +170,33 @@ contract PaymentEscrow {
         e.status = EscrowStatus.Released;
         e.releasedAt = block.timestamp;
 
-        bool transferred = IERC20(e.token).transfer(e.payee, e.amount);
-        require(transferred, "PaymentEscrow: token transfer failed");
+        uint256 fee = protocolFee(e.amount);
+        uint256 payeeAmount = e.amount - fee;
 
-        // Best-effort registry update — never block the payment if the registry
-        // doesn't recognise the invoiceId (e.g. invoice not yet registered on-chain).
+        if (fee > 0) {
+            IERC20(e.token).transfer(feeTo, fee);
+            emit FeeCollected(escrowId, feeTo, fee, e.token);
+        }
+
+        bool transferred = IERC20(e.token).transfer(e.payee, payeeAmount);
+        require(transferred, "PaymentEscrow: payee transfer failed");
+
+        // Best-effort registry update — never block the payment if invoice not found.
         try invoiceRegistry.markPaid(
             e.invoiceId,
             bytes32(uint256(uint160(address(this))))
         ) {} catch {}
 
-        emit EscrowReleased(escrowId, e.invoiceId, e.payee, e.amount);
+        emit EscrowReleased(escrowId, e.invoiceId, e.payee, payeeAmount);
     }
 
     /**
-     * @notice Refund escrow to payer (dispute resolution — payer only).
+     * @notice Refund full escrowed amount to payer. No fee on refunds.
+     *         Only the payer can trigger a refund.
      */
     function refundEscrow(uint256 escrowId) external {
         Escrow storage e = escrows[escrowId];
-        require(e.status == EscrowStatus.Funded, "PaymentEscrow: not in funded state");
+        require(e.status == EscrowStatus.Funded, "PaymentEscrow: not funded");
         require(msg.sender == e.payer, "PaymentEscrow: only payer can refund");
 
         e.status = EscrowStatus.Refunded;
