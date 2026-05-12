@@ -1,24 +1,25 @@
 import { useGetInvoice, useUpdateInvoice, useDeleteInvoice, getGetInvoiceQueryKey, getListInvoicesQueryKey } from "@workspace/api-client-react";
 import { formatCurrency, formatDate, formatDateTime, truncateAddress } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Link, useRoute, useLocation } from "wouter";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Copy, ExternalLink, Shield, Trash2, Send, CheckCircle2, Clock } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, Shield, Trash2, Send, CheckCircle2, Clock, AlertCircle, Loader2, Share2 } from "lucide-react";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--arc-muted-2)", letterSpacing: "0.07em", textTransform: "uppercase", fontFamily: "'Space Mono', monospace" }}>{label}</div>
+      <div style={{ color: "var(--arc-white)", fontSize: 14 }}>{children}</div>
+    </div>
+  );
+}
 
 export default function InvoiceDetail() {
   const [, params] = useRoute("/invoices/:id");
@@ -26,9 +27,10 @@ export default function InvoiceDetail() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const { data: invoice, isLoading } = useGetInvoice(id, { 
-    query: { enabled: !!id, queryKey: getGetInvoiceQueryKey(id) } 
+  const { data: invoice, isLoading } = useGetInvoice(id, {
+    query: { enabled: !!id, queryKey: getGetInvoiceQueryKey(id) }
   });
 
   const updateInvoice = useUpdateInvoice();
@@ -37,10 +39,7 @@ export default function InvoiceDetail() {
   const handleCopyLink = () => {
     const url = `${window.location.origin}/pay/${id}`;
     navigator.clipboard.writeText(url);
-    toast({
-      title: "Link copied",
-      description: "Payment link copied to clipboard.",
-    });
+    toast({ title: "Payment link copied", description: "Share this URL with your client to collect payment." });
   };
 
   const handleUpdateStatus = (status: "pending" | "cancelled") => {
@@ -49,11 +48,8 @@ export default function InvoiceDetail() {
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetInvoiceQueryKey(id), data);
-          toast({
-            title: "Status updated",
-            description: `Invoice marked as ${status}.`,
-          });
-        }
+          toast({ title: "Status updated", description: `Invoice marked as ${status}.` });
+        },
       }
     );
   };
@@ -64,215 +60,272 @@ export default function InvoiceDetail() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
-          toast({
-            title: "Invoice deleted",
-            description: "The invoice has been removed.",
-          });
+          toast({ title: "Invoice deleted", description: "The invoice has been removed." });
           setLocation("/invoices");
-        }
+        },
       }
     );
   };
 
   if (isLoading || !invoice) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <div className="grid gap-6 md:grid-cols-3">
-          <Skeleton className="h-[400px] md:col-span-2" />
-          <Skeleton className="h-[300px]" />
-        </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 320 }}>
+        <Loader2 size={28} style={{ color: "var(--arc-teal)", animation: "spin 1s linear infinite" }} />
+        <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
       </div>
     );
   }
 
+  const explorerBase = "https://testnet.arcscan.app/tx/";
+  const dueDateMs = invoice.dueDate ? new Date(invoice.dueDate).getTime() : null;
+  const daysUntilDue = dueDateMs ? Math.round((dueDateMs - Date.now()) / 86400000) : null;
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-4">
-          <Button variant="outline" size="icon" asChild>
-            <Link href="/invoices">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+
+      {/* Header row */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <Link href="/invoices" style={{
+            width: 36, height: 36, borderRadius: 8, border: "1px solid var(--arc-border)",
+            background: "var(--arc-card)", display: "flex", alignItems: "center", justifyContent: "center",
+            color: "var(--arc-muted)", textDecoration: "none", flexShrink: 0,
+          }}>
+            <ArrowLeft size={15} />
+          </Link>
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold tracking-tight">{invoice.invoiceNumber}</h1>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--arc-white)", margin: 0, fontFamily: "'Space Mono', monospace", letterSpacing: "-0.02em" }}>
+                {invoice.invoiceNumber}
+              </h1>
               <InvoiceStatusBadge status={invoice.status} />
               {invoice.privacyEnabled && (
-                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                  <Shield className="h-3.5 w-3.5" />
-                  Amount Hidden
-                </div>
+                <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--arc-muted)", background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", padding: "3px 8px", borderRadius: 4 }}>
+                  <Shield size={11} /> Amount Hidden
+                </span>
               )}
             </div>
-            <p className="text-muted-foreground mt-1">{invoice.title}</p>
+            <p style={{ color: "var(--arc-muted)", fontSize: 14, margin: "4px 0 0" }}>{invoice.title}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {invoice.status === "draft" && (
-            <Button onClick={() => handleUpdateStatus("pending")} disabled={updateInvoice.isPending}>
-              <Send className="mr-2 h-4 w-4" />
-              Mark Pending
-            </Button>
+            <button
+              onClick={() => handleUpdateStatus("pending")}
+              disabled={updateInvoice.isPending}
+              style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--arc-teal)", color: "var(--arc-navy)", border: "none", padding: "9px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+            >
+              <Send size={14} /> Mark Pending
+            </button>
           )}
           {(invoice.status === "pending" || invoice.status === "overdue") && (
             <>
-              <Button onClick={handleCopyLink} variant="secondary">
-                <Copy className="mr-2 h-4 w-4" />
-                Copy Payment Link
-              </Button>
-              <Button asChild>
-                <Link href={`/pay/${id}`} target="_blank">
-                  View Payment Page <ExternalLink className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
+              <button
+                onClick={handleCopyLink}
+                style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--arc-card)", border: "1px solid var(--arc-border)", color: "var(--arc-muted)", padding: "9px 16px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif", transition: "all 0.15s" }}
+                onMouseEnter={e => { e.currentTarget.style.color = "var(--arc-white)"; e.currentTarget.style.borderColor = "var(--arc-muted-2)"; }}
+                onMouseLeave={e => { e.currentTarget.style.color = "var(--arc-muted)"; e.currentTarget.style.borderColor = "var(--arc-border)"; }}
+              >
+                <Copy size={14} /> Copy Payment Link
+              </button>
+              <Link href={`/pay/${id}`} target="_blank" style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--arc-teal)", color: "var(--arc-navy)", padding: "9px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600, textDecoration: "none", boxShadow: "0 0 16px rgba(0,212,200,0.18)" }}>
+                <Share2 size={14} /> Payment Page <ExternalLink size={12} />
+              </Link>
             </>
           )}
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="md:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Invoice Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex justify-between items-center py-4 border-b border-t">
-                <span className="text-muted-foreground">Amount Due</span>
-                <span className="text-4xl font-mono font-bold">
+      {/* Due date warning */}
+      {daysUntilDue !== null && invoice.status === "pending" && (
+        <div style={{
+          display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderRadius: 10,
+          background: daysUntilDue < 0 ? "rgba(239,68,68,0.08)" : daysUntilDue <= 3 ? "rgba(201,168,76,0.08)" : "rgba(0,212,200,0.06)",
+          border: `1px solid ${daysUntilDue < 0 ? "rgba(239,68,68,0.2)" : daysUntilDue <= 3 ? "rgba(201,168,76,0.2)" : "rgba(0,212,200,0.15)"}`,
+          fontSize: 13,
+          color: daysUntilDue < 0 ? "var(--arc-danger)" : daysUntilDue <= 3 ? "var(--arc-gold)" : "var(--arc-teal)",
+        }}>
+          {daysUntilDue < 0 ? <AlertCircle size={15} /> : <Clock size={15} />}
+          {daysUntilDue < 0
+            ? `Overdue by ${Math.abs(daysUntilDue)} day${Math.abs(daysUntilDue) !== 1 ? "s" : ""}`
+            : daysUntilDue === 0
+            ? "Due today"
+            : `Due in ${daysUntilDue} day${daysUntilDue !== 1 ? "s" : ""}`}
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 280px", gap: 20, alignItems: "start" }}>
+
+        {/* Main content */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+
+          {/* Invoice details card */}
+          <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 12, padding: 28 }}>
+            <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 10, letterSpacing: "0.1em", fontWeight: 700, marginBottom: 20 }}>{"{INVOICE DETAILS}"}</div>
+
+            {/* Amount */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 0", borderTop: "1px solid var(--arc-border)", borderBottom: "1px solid var(--arc-border)", marginBottom: 24 }}>
+              <span style={{ color: "var(--arc-muted)", fontSize: 13 }}>Amount Due</span>
+              {invoice.privacyEnabled ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Shield size={16} style={{ color: "var(--arc-muted)" }} />
+                  <span style={{ color: "var(--arc-muted)", fontStyle: "italic" }}>Hidden</span>
+                </div>
+              ) : (
+                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 32, fontWeight: 700, color: "var(--arc-white)", letterSpacing: "-0.02em" }}>
                   {formatCurrency(invoice.amount, invoice.currency)}
                 </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-y-6 gap-x-4">
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">From</h4>
-                  <p className="font-mono text-sm">{truncateAddress(invoice.fromAddress)}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Billed To</h4>
-                  <p className="font-mono text-sm">{truncateAddress(invoice.toAddress)}</p>
-                  {invoice.toEmail && <p className="text-sm text-muted-foreground mt-1">{invoice.toEmail}</p>}
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Created</h4>
-                  <p className="text-sm">{formatDate(invoice.createdAt)}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Due Date</h4>
-                  <p className="text-sm">{invoice.dueDate ? formatDate(invoice.dueDate) : "Upon receipt"}</p>
-                </div>
-              </div>
-
-              {invoice.description && (
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-2">Description</h4>
-                  <div className="bg-muted/50 p-4 rounded-md text-sm whitespace-pre-wrap">
-                    {invoice.description}
-                  </div>
-                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
 
+            {/* Grid of details */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
+              <DetailRow label="From">
+                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 13 }}>{truncateAddress(invoice.fromAddress)}</span>
+              </DetailRow>
+              <DetailRow label="Billed To">
+                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 13 }}>{truncateAddress(invoice.toAddress)}</span>
+                {invoice.toEmail && <div style={{ color: "var(--arc-muted)", fontSize: 12, marginTop: 2 }}>{invoice.toEmail}</div>}
+              </DetailRow>
+              <DetailRow label="Created">{formatDate(invoice.createdAt)}</DetailRow>
+              <DetailRow label="Due Date">{invoice.dueDate ? formatDate(invoice.dueDate) : "Upon receipt"}</DetailRow>
+            </div>
+
+            {invoice.description && (
+              <DetailRow label="Description">
+                <div style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 8, padding: "12px 14px", fontSize: 13, lineHeight: 1.6, color: "var(--arc-muted)", marginTop: 4, whiteSpace: "pre-wrap" }}>
+                  {invoice.description}
+                </div>
+              </DetailRow>
+            )}
+          </div>
+
+          {/* Settlement card — only when paid */}
           {invoice.status === "paid" && (
-            <Card className="border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-900/10">
-              <CardHeader>
-                <CardTitle className="flex items-center text-green-700 dark:text-green-400">
-                  <CheckCircle2 className="mr-2 h-5 w-5" />
-                  Payment Settlement
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Settled At</h4>
-                  <p className="text-sm">{formatDateTime(invoice.paidAt)}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Source Chain</h4>
-                  <p className="text-sm capitalize">{invoice.sourceChain || "Arc Network"}</p>
-                </div>
-                <div className="col-span-2">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-1">Transaction Hash</h4>
-                  <a 
-                    href={`https://explorer.arc.network/tx/${invoice.txHash}`} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    className="font-mono text-sm text-primary hover:underline flex items-center gap-1"
-                  >
-                    {invoice.txHash} <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </CardContent>
-            </Card>
+            <div style={{ background: "rgba(0,212,200,0.05)", border: "1px solid rgba(0,212,200,0.2)", borderRadius: 12, padding: 28 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+                <CheckCircle2 size={18} style={{ color: "var(--arc-teal)" }} />
+                <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-teal)", fontSize: 13, fontWeight: 700 }}>PAYMENT SETTLEMENT</div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <DetailRow label="Settled At">{formatDateTime(invoice.paidAt)}</DetailRow>
+                <DetailRow label="Source Chain">
+                  <span style={{ textTransform: "capitalize" }}>{invoice.sourceChain || "Arc Network"}</span>
+                </DetailRow>
+                {invoice.txHash && (
+                  <div style={{ gridColumn: "1 / -1" }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "var(--arc-muted-2)", letterSpacing: "0.07em", textTransform: "uppercase", fontFamily: "'Space Mono', monospace", marginBottom: 6 }}>Transaction Hash</div>
+                    <a
+                      href={`${explorerBase}${invoice.txHash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--arc-teal)", fontSize: 13, fontFamily: "'Space Mono', monospace", textDecoration: "none", wordBreak: "break-all" }}
+                    >
+                      {invoice.txHash} <ExternalLink size={12} style={{ flexShrink: 0 }} />
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Management</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">ID</span>
-                <span className="font-mono">{invoice.id}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Network</span>
-                <span className="font-medium flex items-center">
-                  <span className="h-2 w-2 rounded-full bg-green-500 mr-2"></span>
-                  Arc Network
+        {/* Sidebar */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+
+          {/* Management card */}
+          <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 12, padding: 20 }}>
+            <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 10, letterSpacing: "0.1em", fontWeight: 700, marginBottom: 16 }}>{"{MANAGEMENT}"}</div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+              {[
+                ["Invoice ID", `#${invoice.id}`],
+                ["Network", "Arc Testnet"],
+                ["Currency", invoice.currency],
+              ].map(([k, v]) => (
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                  <span style={{ color: "var(--arc-muted)" }}>{k}</span>
+                  <span style={{ color: "var(--arc-white)", fontWeight: 500, fontFamily: k === "Invoice ID" ? "'Space Mono', monospace" : "inherit" }}>
+                    {k === "Network"
+                      ? <><span style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "var(--arc-teal)", marginRight: 6 }} />{v}</>
+                      : v}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ borderTop: "1px solid var(--arc-border)", paddingTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+              {/* Copy link */}
+              {(invoice.status === "pending" || invoice.status === "overdue") && (
+                <button
+                  onClick={handleCopyLink}
+                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: "var(--arc-teal-dim)", border: "1px solid rgba(0,212,200,0.2)", color: "var(--arc-teal)", padding: "10px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+                >
+                  <Copy size={14} /> Copy Payment Link
+                </button>
+              )}
+
+              {/* Cancel invoice */}
+              {(invoice.status === "pending" || invoice.status === "overdue") && (
+                <button
+                  onClick={() => handleUpdateStatus("cancelled")}
+                  disabled={updateInvoice.isPending}
+                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: "transparent", border: "1px solid var(--arc-border)", color: "var(--arc-muted)", padding: "10px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif", transition: "all 0.15s" }}
+                  onMouseEnter={e => { e.currentTarget.style.color = "var(--arc-white)"; e.currentTarget.style.borderColor = "var(--arc-muted-2)"; }}
+                  onMouseLeave={e => { e.currentTarget.style.color = "var(--arc-muted)"; e.currentTarget.style.borderColor = "var(--arc-border)"; }}
+                >
+                  <Clock size={14} /> Cancel Invoice
+                </button>
+              )}
+
+              {/* Delete invoice */}
+              <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                <AlertDialogTrigger asChild>
+                  <button style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", color: "var(--arc-danger)", padding: "10px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif", transition: "all 0.15s" }}>
+                    <Trash2 size={14} /> Delete Invoice
+                  </button>
+                </AlertDialogTrigger>
+                <AlertDialogContent style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", color: "var(--arc-white)" }}>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete this invoice?</AlertDialogTitle>
+                    <AlertDialogDescription style={{ color: "var(--arc-muted)" }}>
+                      This permanently removes the invoice from ArcPay. On-chain records remain on Arc Network regardless.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", color: "var(--arc-muted)" }}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} style={{ background: "var(--arc-danger)", color: "white" }}>Delete</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+
+          {/* Share card */}
+          {(invoice.status === "pending" || invoice.status === "overdue") && (
+            <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 12, padding: 20 }}>
+              <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 10, letterSpacing: "0.1em", fontWeight: 700, marginBottom: 12 }}>{"{SHARE}"}</div>
+              <p style={{ color: "var(--arc-muted)", fontSize: 12, margin: "0 0 12px", lineHeight: 1.5 }}>
+                Send this link to your client to collect payment via Arc Network escrow.
+              </p>
+              <div style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 8, padding: "10px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, color: "var(--arc-muted-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {`${typeof window !== "undefined" ? window.location.origin : ""}/pay/${id}`}
                 </span>
+                <button
+                  onClick={handleCopyLink}
+                  style={{ background: "transparent", border: "none", color: "var(--arc-teal)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                >
+                  <Copy size={14} />
+                </button>
               </div>
-              
-              <div className="pt-4 mt-4 border-t space-y-3">
-                {(invoice.status === "pending" || invoice.status === "overdue") && (
-                  <Button 
-                    variant="outline" 
-                    className="w-full justify-start"
-                    onClick={() => handleUpdateStatus("cancelled")}
-                    disabled={updateInvoice.isPending}
-                  >
-                    <Clock className="mr-2 h-4 w-4" />
-                    Cancel Invoice
-                  </Button>
-                )}
-                
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" className="w-full justify-start">
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete Invoice
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will permanently delete this invoice. This action cannot be undone.
-                        If the invoice has already been paid on-chain, the blockchain record will remain.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction 
-                        onClick={handleDelete}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          )}
         </div>
       </div>
+
+      <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
     </div>
   );
 }

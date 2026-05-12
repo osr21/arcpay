@@ -1,5 +1,19 @@
 import { useListInvoices, ListInvoicesStatus } from "@workspace/api-client-react";
 import { formatCurrency, formatDate, truncateAddress } from "@/lib/utils";
+
+function AgingLabel({ dueDate, status }: { dueDate?: string | null; status: string }) {
+  if (!dueDate || status === "paid" || status === "cancelled" || status === "draft") return null;
+  const days = Math.round((new Date(dueDate).getTime() - Date.now()) / 86400000);
+  const overdue = days < 0;
+  const urgent = days >= 0 && days <= 3;
+  const color = overdue ? "var(--arc-danger)" : urgent ? "var(--arc-gold)" : "var(--arc-muted-2)";
+  const label = overdue ? `${Math.abs(days)}d overdue` : days === 0 ? "due today" : `${days}d left`;
+  return (
+    <div style={{ fontSize: 10, color, fontFamily: "'Space Mono', monospace", marginTop: 2, letterSpacing: "0.04em" }}>
+      {label}
+    </div>
+  );
+}
 import { Link } from "wouter";
 import { Plus, Search, Shield, FileText } from "lucide-react";
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
@@ -191,8 +205,9 @@ export default function InvoicesList() {
                       <td style={{ padding: "15px 20px" }}>
                         <InvoiceStatusBadge status={invoice.status} />
                       </td>
-                      <td style={{ padding: "15px 20px", color: "var(--arc-muted)", fontSize: 12, fontFamily: "'Space Mono', monospace" }}>
-                        {formatDate(invoice.createdAt)}
+                      <td style={{ padding: "15px 20px" }}>
+                        <div style={{ color: "var(--arc-muted)", fontSize: 12, fontFamily: "'Space Mono', monospace" }}>{formatDate(invoice.createdAt)}</div>
+                        <AgingLabel dueDate={invoice.dueDate} status={invoice.status} />
                       </td>
                       <td style={{ padding: "15px 20px", textAlign: "right" }}>
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>

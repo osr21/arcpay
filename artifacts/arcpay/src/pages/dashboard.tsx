@@ -1,7 +1,9 @@
 import { useGetDashboardSummary, useGetDashboardActivity } from "@workspace/api-client-react";
 import { formatCurrency, formatDateTime, truncateAddress } from "@/lib/utils";
 import { Link } from "wouter";
-import { Plus, ArrowDownLeft, Clock, AlertCircle, FileText, DollarSign } from "lucide-react";
+import { Plus, ArrowDownLeft, Clock, AlertCircle, FileText, DollarSign, Wallet, RefreshCw, Loader2 } from "lucide-react";
+import { useWallet } from "@/contexts/wallet-context";
+import { useTokenBalance } from "@/hooks/use-token-balance";
 
 const ArcBackground = () => (
   <svg style={{ position: "absolute", top: -80, right: -80, width: 700, height: 700, pointerEvents: "none", opacity: 0.03, zIndex: 0 }}
@@ -41,6 +43,11 @@ const ACTIVITY_LABELS: Record<string, string> = {
 export default function Dashboard() {
   const { data: summary, isLoading: isSummaryLoading } = useGetDashboardSummary();
   const { data: activity, isLoading: isActivityLoading } = useGetDashboardActivity();
+  const { address, isConnected, connect } = useWallet();
+  const { formatted: usdcBalance, isLoading: usdcLoading, refetch: refetchUsdc } =
+    useTokenBalance(address as `0x${string}` | null, "USDC");
+  const { formatted: eurcBalance, isLoading: eurcLoading, refetch: refetchEurc } =
+    useTokenBalance(address as `0x${string}` | null, "EURC");
 
   const stats = summary ? [
     { label: "Total Received", value: formatCurrency(summary.totalReceived, "USDC"), sub: `${summary.countReceived} invoices settled`, icon: STAT_ICONS.received, trend: "up" },
@@ -230,6 +237,41 @@ export default function Dashboard() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Wallet balances */}
+            <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 12, padding: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 10, letterSpacing: "0.1em", fontWeight: 700 }}>{"{WALLET}"}</div>
+                {isConnected && (
+                  <button onClick={() => { refetchUsdc(); refetchEurc(); }} title="Refresh balances"
+                    style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--arc-muted-2)", padding: 2 }}>
+                    <RefreshCw size={12} />
+                  </button>
+                )}
+              </div>
+              {!isConnected ? (
+                <div style={{ textAlign: "center", padding: "8px 0" }}>
+                  <p style={{ color: "var(--arc-muted)", fontSize: 12, margin: "0 0 10px" }}>Connect wallet to view balances.</p>
+                  <button onClick={connect} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--arc-teal-dim)", border: "1px solid rgba(0,212,200,0.2)", color: "var(--arc-teal)", padding: "8px 14px", borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+                    <Wallet size={13} /> Connect Wallet
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {[
+                    { label: "USDC", bal: usdcBalance, loading: usdcLoading },
+                    { label: "EURC", bal: eurcBalance, loading: eurcLoading },
+                  ].map(({ label, bal, loading }) => (
+                    <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 8, padding: "10px 14px" }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: "var(--arc-muted)", fontFamily: "'Space Mono', monospace" }}>{label}</span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--arc-white)", fontFamily: "'Space Mono', monospace" }}>
+                        {loading ? <Loader2 size={12} style={{ animation: "spin 1s linear infinite", color: "var(--arc-muted)" }} /> : bal !== null ? formatCurrency(bal, label as "USDC" | "EURC") : "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Quick actions */}

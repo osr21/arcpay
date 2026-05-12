@@ -1,32 +1,27 @@
-import { Badge } from "@/components/ui/badge";
 import { InvoiceStatus } from "@workspace/api-client-react";
 
-export function InvoiceStatusBadge({ status }: { status: string }) {
-  let colorClass = "";
-  
-  switch (status) {
-    case "pending":
-      colorClass = "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800";
-      break;
-    case "paid":
-      colorClass = "bg-green-100 text-green-800 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800";
-      break;
-    case "overdue":
-      colorClass = "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800";
-      break;
-    case "draft":
-      colorClass = "bg-gray-100 text-gray-800 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
-      break;
-    case "cancelled":
-      colorClass = "bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-      break;
-    default:
-      colorClass = "bg-primary/10 text-primary border-primary/20";
-  }
+const STATUS_STYLE: Record<string, { bg: string; color: string; border: string }> = {
+  pending:   { bg: "rgba(201,168,76,0.1)",   color: "#C9A84C",  border: "rgba(201,168,76,0.25)" },
+  paid:      { bg: "rgba(0,212,200,0.1)",    color: "#00D4C8",  border: "rgba(0,212,200,0.25)" },
+  overdue:   { bg: "rgba(239,68,68,0.1)",    color: "#EF4444",  border: "rgba(239,68,68,0.25)" },
+  draft:     { bg: "rgba(122,155,190,0.1)",  color: "#7A9BBE",  border: "rgba(122,155,190,0.2)" },
+  cancelled: { bg: "rgba(74,106,142,0.1)",   color: "#4A6A8E",  border: "rgba(74,106,142,0.2)" },
+};
 
+export function InvoiceStatusBadge({ status }: { status: string }) {
+  const s = STATUS_STYLE[status] ?? { bg: "rgba(0,212,200,0.1)", color: "#00D4C8", border: "rgba(0,212,200,0.25)" };
   return (
-    <Badge variant="outline" className={`${colorClass} uppercase text-[10px] font-bold tracking-wider rounded-sm px-2 py-0.5`}>
+    <span style={{
+      display: "inline-flex", alignItems: "center",
+      padding: "3px 9px", borderRadius: 999,
+      fontSize: 10, fontWeight: 700,
+      letterSpacing: "0.08em", textTransform: "uppercase",
+      background: s.bg, color: s.color,
+      border: `1px solid ${s.border}`,
+      fontFamily: "'Space Mono', monospace",
+      boxShadow: status === "paid" ? "0 0 8px rgba(0,212,200,0.12)" : "none",
+    }}>
       {status}
-    </Badge>
+    </span>
   );
 }
