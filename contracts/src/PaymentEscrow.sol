@@ -14,7 +14,7 @@ interface IInvoiceRegistry {
 
 /**
  * @title PaymentEscrow
- * @notice Escrow contract for milestone-based invoice payments on Arc Network
+ * @notice Escrow contract for milestone-based invoice payments on Arc Network.
  * @dev Payers deposit USDC/EURC into escrow. Creator releases on milestone completion.
  *      Leverages Arc's sub-second finality for instant settlement confirmation.
  *      Fees paid in USDC (~$0.01/tx) — no ETH needed.
@@ -36,7 +36,7 @@ contract PaymentEscrow {
 
     IInvoiceRegistry public immutable invoiceRegistry;
 
-    mapping(uint256 => Escrow) public escrows; // escrowId => Escrow
+    mapping(uint256 => Escrow) public escrows;
     uint256 private _nextEscrowId = 1;
 
     event EscrowFunded(
@@ -47,21 +47,17 @@ contract PaymentEscrow {
         uint256 amount,
         address token
     );
-
     event EscrowReleased(uint256 indexed escrowId, uint256 indexed invoiceId, address payee, uint256 amount);
     event EscrowRefunded(uint256 indexed escrowId, uint256 indexed invoiceId, address payer, uint256 amount);
 
     constructor(address _invoiceRegistry) {
+        require(_invoiceRegistry != address(0), "PaymentEscrow: zero registry address");
         invoiceRegistry = IInvoiceRegistry(_invoiceRegistry);
     }
 
     /**
-     * @notice Fund escrow for an invoice — payer locks USDC/EURC
-     * @param invoiceId The InvoiceRegistry invoice ID
-     * @param payee Who receives the funds on release
-     * @param token USDC or EURC address on Arc
-     * @param amount Amount to lock in escrow
-     * @param releaseDelay Seconds until auto-release (0 = manual release only)
+     * @notice Fund escrow for an invoice — payer locks USDC/EURC.
+     *         Caller must first approve this contract to spend the token.
      */
     function fundEscrow(
         uint256 invoiceId,
@@ -74,7 +70,7 @@ contract PaymentEscrow {
         require(amount > 0, "PaymentEscrow: amount must be positive");
 
         bool ok = IERC20(token).transferFrom(msg.sender, address(this), amount);
-        require(ok, "PaymentEscrow: transfer failed");
+        require(ok, "PaymentEscrow: transfer failed. Did you approve?");
 
         escrowId = _nextEscrowId++;
         escrows[escrowId] = Escrow({
@@ -93,7 +89,8 @@ contract PaymentEscrow {
     }
 
     /**
-     * @notice Release escrow to payee (called by payer or after delay)
+     * @notice Release escrow to payee.
+     *         Can be called by payer at any time, or anyone if releaseDelay has elapsed.
      */
     function releaseEscrow(uint256 escrowId) external {
         Escrow storage e = escrows[escrowId];
@@ -109,7 +106,6 @@ contract PaymentEscrow {
 
         IERC20(e.token).transfer(e.payee, e.amount);
 
-        // Mark invoice as paid in the registry
         invoiceRegistry.markPaid(
             e.invoiceId,
             bytes32(uint256(uint160(address(this))))
@@ -119,7 +115,7 @@ contract PaymentEscrow {
     }
 
     /**
-     * @notice Refund escrow to payer (dispute resolution)
+     * @notice Refund escrow to payer (dispute resolution — payer only).
      */
     function refundEscrow(uint256 escrowId) external {
         Escrow storage e = escrows[escrowId];

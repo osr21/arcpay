@@ -1,0 +1,130 @@
+/**
+ * Viem client helpers for ArcPay on-chain interactions.
+ * Creates a public (read) and wallet (write) client from window.ethereum.
+ */
+import {
+  createPublicClient,
+  createWalletClient,
+  custom,
+  http,
+  type PublicClient,
+  type WalletClient,
+  type Chain,
+} from "viem";
+import { sepolia, hardhat } from "viem/chains";
+
+// Arc Network Testnet chain definition
+export const arcTestnet: Chain = {
+  id: 4565,
+  name: "Arc Network Testnet",
+  nativeCurrency: { name: "ARC", symbol: "ARC", decimals: 18 },
+  rpcUrls: {
+    default: { http: ["https://rpc.testnet.arc.network"] },
+  },
+  blockExplorers: {
+    default: { name: "Arc Explorer", url: "https://explorer.testnet.arc.network" },
+  },
+  testnet: true,
+};
+
+export const arcMainnet: Chain = {
+  id: 4564,
+  name: "Arc Network",
+  nativeCurrency: { name: "ARC", symbol: "ARC", decimals: 18 },
+  rpcUrls: {
+    default: { http: ["https://rpc.arc.network"] },
+  },
+  blockExplorers: {
+    default: { name: "Arc Explorer", url: "https://explorer.arc.network" },
+  },
+};
+
+const SUPPORTED_CHAINS: Chain[] = [arcTestnet, arcMainnet, sepolia, hardhat];
+
+function getChainById(chainId: number): Chain {
+  return SUPPORTED_CHAINS.find((c) => c.id === chainId) ?? sepolia;
+}
+
+type EIP1193Provider = {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+};
+
+function getProvider(): EIP1193Provider {
+  const win = window as unknown as { ethereum?: EIP1193Provider };
+  if (!win.ethereum) throw new Error("No wallet detected. Install MetaMask.");
+  return win.ethereum;
+}
+
+/** Read-only client — uses the wallet's current RPC */
+export async function getPublicClient(): Promise<PublicClient> {
+  const provider = getProvider();
+  const chainIdHex = (await provider.request({ method: "eth_chainId" })) as string;
+  const chainId = parseInt(chainIdHex, 16);
+  const chain = getChainById(chainId);
+  return createPublicClient({ chain, transport: http(chain.rpcUrls.default.http[0]) });
+}
+
+/** Write client — uses window.ethereum for signing */
+export async function getWalletClient(): Promise<WalletClient> {
+  const provider = getProvider();
+  const chainIdHex = (await provider.request({ method: "eth_chainId" })) as string;
+  const chainId = parseInt(chainIdHex, 16);
+  const chain = getChainById(chainId);
+  return createWalletClient({ chain, transport: custom(provider as Parameters<typeof custom>[0]) });
+}
+
+/** Read the USDC (or EURC) balance of an address */
+export async function getTokenBalance(
+  tokenAddress: `0x${string}`,
+  account: `0x${string}`
+): Promise<bigint> {
+  const client = await getPublicClient();
+  const result = await client.readContract({
+    address: tokenAddress,
+    abi: [
+      {
+        type: "function",
+        name: "balanceOf",
+        inputs: [{ name: "account", type: "address" }],
+        outputs: [{ type: "uint256" }],
+        stateMutability: "view",
+      },
+    ] as const,
+    functionName: "balanceOf",
+    args: [account],
+  });
+  return result as bigint;
+}
+
+/** Get contract addresses from Vite env vars (set after deployment) */
+export function getDeployedAddresses() {
+  return {
+    InvoiceRegistry: (import.meta.env.VITE_INVOICE_REGISTRY_ADDRESS ?? "0x0000000000000000000000000000000000000000") as `0x${string}`,
+    PaymentEscrow:   (import.meta.env.VITE_PAYMENT_ESCROW_ADDRESS   ?? "0x0000000000000000000000000000000000000000") as `0x${string}`,
+    InvoiceNFT:      (import.meta.env.VITE_INVOICE_NFT_ADDRESS      ?? "0x0000000000000000000000000000000000000000") as `0x${string}`,
+    USDC:            (import.meta.env.VITE_USDC_ADDRESS             ?? "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238") as `0x${string}`,
+    EURC:            (import.meta.env.VITE_EURC_ADDRESS             ?? "0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4") as `0x${string}`,
+  };
+}
+
+export function contractsDeployed(): boolean {
+  const addrs = getDeployedAddresses();
+  return addrs.InvoiceRegistry !== "0x0000000000000000000000000000000000000000";
+}
+
+/** Parse a human amount string to stablecoin base units (6 decimals) */
+export function parseStablecoin(amount: string | number, decimals = 6): bigint {
+  const str = String(amount);
+  const [whole, frac = ""] = str.split(".");
+  const fracPadded = frac.slice(0, decimals).padEnd(decimals, "0");
+  return BigInt(whole || "0") * BigInt(10 ** decimals) + BigInt(fracPadded || "0");
+}
+
+/** Format bigint base units to human readable (e.g. 1000000n → "1.00") */
+export function formatStablecoin(amount: bigint, decimals = 6): string {
+  const divisor = BigInt(10 ** decimals);
+  const whole = amount / divisor;
+  const frac = (amount % divisor).toString().padStart(decimals, "0");
+  const trimmed = frac.replace(/0+$/, "");
+  return trimmed ? `${whole}.${trimmed}` : whole.toString();
+}

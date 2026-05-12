@@ -1,0 +1,25 @@
+{
+  "name": "@workspace/hardhat-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
+    "deploy:arc": "hardhat run scripts/deploy.ts --network arc",
+    "node": "hardhat node",
+    "test": "hardhat test",
+    "clean": "hardhat clean"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "@types/node": "^22.0.0",
+    "ethers": "^6.4.0",
+    "hardhat": "^2.22.0",
+    "ts-node": "^10.9.2",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0"
+  }
+}
