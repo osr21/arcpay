@@ -25,12 +25,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Loader2, Shield, ArrowLeft, Wallet, CheckCircle2, ExternalLink } from "lucide-react";
+import { Loader2, Shield, ArrowLeft, Wallet, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
 import { useWallet } from "@/contexts/wallet-context";
 import { useEffect, useState } from "react";
-import { useRegisterInvoice } from "@/hooks/use-register-invoice";
-import { contractsDeployed, getExplorerUrl } from "@/lib/onchain";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -50,16 +48,14 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-type SubmitPhase = "idle" | "saving" | "registering" | "done";
+type SubmitPhase = "idle" | "saving" | "done";
 
 export default function InvoiceNew() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const createInvoice = useCreateInvoice();
   const { address, isConnected, connect } = useWallet();
-  const { isRegistering, registration, register } = useRegisterInvoice();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
-  const isContractsDeployed = contractsDeployed();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -86,26 +82,12 @@ export default function InvoiceNew() {
       { data },
       {
         onSuccess: async (result) => {
-          // Redirect immediately — don't block on chain confirmation
           setPhase("done");
           toast({
             title: "Invoice created",
             description: `Invoice ${result.invoiceNumber} created successfully.`,
           });
           setLocation(`/invoices/${result.id}`);
-
-          // ── Step 2 (optional): register on-chain in background ─────────
-          if (isContractsDeployed && isConnected && data.status === "pending") {
-            register({
-              dbId: result.id,
-              invoiceNumber: result.invoiceNumber,
-              fromAddress: data.fromAddress,
-              toAddress: data.toAddress,
-              amount: data.amount,
-              currency: data.currency as "USDC" | "EURC",
-              privacyEnabled: data.privacyEnabled,
-            }).catch(() => { /* background — errors surfaced by the hook */ });
-          }
         },
         onError: () => {
           setPhase("idle");
@@ -119,7 +101,7 @@ export default function InvoiceNew() {
     );
   }
 
-  const isSubmitting = phase === "saving" || phase === "registering";
+  const isSubmitting = phase === "saving";
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -141,10 +123,7 @@ export default function InvoiceNew() {
         <div className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-4 py-3">
           <div className="flex items-center gap-3 text-sm text-amber-800 dark:text-amber-300">
             <Wallet className="h-4 w-4 flex-shrink-0" />
-            <span>
-              Connect your wallet to auto-fill your address
-              {isContractsDeployed ? " and register the invoice on-chain." : "."}
-            </span>
+            <span>Connect your wallet to auto-fill your sender address.</span>
           </div>
           <Button
             size="sm" variant="outline" onClick={connect}
@@ -156,31 +135,10 @@ export default function InvoiceNew() {
       ) : (
         <div className="flex items-center gap-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-300">
           <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
-          <span>
-            Wallet connected
-            {isContractsDeployed
-              ? " — invoice will be registered on-chain after saving."
-              : " — your address has been filled in as the sender."}
-          </span>
+          <span>Wallet connected — your address has been filled in as the sender.</span>
           <span className="font-mono text-xs ml-auto opacity-70">
             {address?.slice(0, 10)}…{address?.slice(-4)}
           </span>
-        </div>
-      )}
-
-      {/* On-chain registration result */}
-      {registration && (
-        <div className="flex items-center gap-3 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-sm text-blue-800 dark:text-blue-300">
-          <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-blue-500" />
-          <span>Invoice registered on-chain (ID #{registration.onChainId.toString()})</span>
-          <a
-            href={`${getExplorerUrl()}/tx/${registration.txHash}`}
-            target="_blank" rel="noreferrer"
-            className="ml-auto flex items-center gap-1 text-xs underline opacity-70 hover:opacity-100"
-          >
-            <ExternalLink className="h-3 w-3" />
-            View
-          </a>
         </div>
       )}
 
@@ -330,17 +288,10 @@ export default function InvoiceNew() {
               <Link href="/invoices">Cancel</Link>
             </Button>
             <Button type="submit" disabled={isSubmitting} data-testid="button-submit-invoice">
-              {phase === "saving" && <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</>}
-              {phase === "registering" && (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Registering on-chain…
-                  {isRegistering && <span className="ml-1 opacity-60 text-xs">(confirm in wallet)</span>}
-                </>
-              )}
-              {(phase === "idle" || phase === "done") && (
-                form.watch("status") === "draft" ? "Save Draft" : "Create Invoice"
-              )}
+              {phase === "saving"
+                ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</>
+                : form.watch("status") === "draft" ? "Save Draft" : "Create Invoice"
+              }
             </Button>
           </div>
         </form>
