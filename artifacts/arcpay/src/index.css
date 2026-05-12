@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -61,84 +61,106 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* LIGHT MODE - Crisp slate and indigo */
+/* Arc Network Dark Theme */
 :root {
-  --background: 210 20% 98%;
-  --foreground: 220 20% 10%;
-  --card: 0 0% 100%;
-  --card-foreground: 220 20% 10%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 220 20% 10%;
-  
-  --primary: 243 75% 59%; /* Indigo/Electric Blue */
-  --primary-foreground: 0 0% 100%;
-  
-  --secondary: 220 14% 96%;
-  --secondary-foreground: 220 20% 10%;
-  
-  --muted: 220 14% 92%;
-  --muted-foreground: 220 10% 40%;
-  
-  --accent: 199 89% 48%; /* Cyan */
-  --accent-foreground: 0 0% 100%;
-  
+  /* Deep navy background */
+  --background: 220 57% 6%;
+  --foreground: 0 0% 100%;
+
+  /* Card surfaces */
+  --card: 217 47% 13%;
+  --card-foreground: 0 0% 100%;
+
+  --popover: 217 47% 13%;
+  --popover-foreground: 0 0% 100%;
+
+  /* Teal primary */
+  --primary: 177 100% 42%;
+  --primary-foreground: 220 57% 6%;
+
+  /* Slightly lighter navy for secondary surfaces */
+  --secondary: 218 47% 17%;
+  --secondary-foreground: 0 0% 100%;
+
+  /* Muted navy */
+  --muted: 219 54% 16%;
+  --muted-foreground: 210 34% 61%;
+
+  /* Teal accent */
+  --accent: 177 100% 42%;
+  --accent-foreground: 220 57% 6%;
+
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
-  --ring: 243 75% 59%;
 
-  --sidebar: 220 20% 10%;
+  /* Subtle white border */
+  --border: 220 30% 16%;
+  --input: 220 30% 16%;
+  --ring: 177 100% 42%;
+
+  /* Sidebar = same navy */
+  --sidebar: 220 60% 5%;
   --sidebar-foreground: 0 0% 100%;
-  --sidebar-primary: 243 75% 59%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 20% 15%;
+  --sidebar-primary: 177 100% 42%;
+  --sidebar-primary-foreground: 220 57% 6%;
+  --sidebar-accent: 218 47% 17%;
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-border: 220 20% 15%;
-  --sidebar-ring: 243 75% 59%;
+  --sidebar-border: 220 30% 12%;
+  --sidebar-ring: 177 100% 42%;
 
-  --app-font-sans: 'Plus Jakarta Sans', sans-serif;
+  --app-font-sans: 'Space Grotesk', system-ui, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'Space Mono', monospace;
-  --radius: 0.3rem; 
+  --radius: 0.5rem;
+
+  /* Arc custom tokens for inline styles */
+  --arc-navy:       #070E1A;
+  --arc-navy-2:     #0D1B2E;
+  --arc-navy-3:     #132240;
+  --arc-card:       #111D30;
+  --arc-card-hover: #172441;
+  --arc-border:     rgba(255,255,255,0.07);
+  --arc-teal:       #00D4C8;
+  --arc-teal-dim:   rgba(0,212,200,0.15);
+  --arc-teal-glow:  rgba(0,212,200,0.08);
+  --arc-gold:       #C9A84C;
+  --arc-white:      #FFFFFF;
+  --arc-muted:      #7A9BBE;
+  --arc-muted-2:    #4A6A8E;
+  --arc-success:    #22C55E;
+  --arc-warning:    #F59E0B;
+  --arc-danger:     #EF4444;
 }
 
+/* Dark class is identical — we're always dark */
 .dark {
-  --background: 220 20% 10%;
-  --foreground: 210 20% 98%;
-  --card: 220 20% 12%;
-  --card-foreground: 210 20% 98%;
-  --popover: 220 20% 12%;
-  --popover-foreground: 210 20% 98%;
-  
-  --primary: 243 75% 65%;
-  --primary-foreground: 0 0% 100%;
-  
-  --secondary: 220 20% 18%;
-  --secondary-foreground: 210 20% 98%;
-  
-  --muted: 220 20% 15%;
-  --muted-foreground: 220 10% 60%;
-  
-  --accent: 199 89% 55%;
-  --accent-foreground: 0 0% 100%;
-  
+  --background: 220 57% 6%;
+  --foreground: 0 0% 100%;
+  --card: 217 47% 13%;
+  --card-foreground: 0 0% 100%;
+  --popover: 217 47% 13%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 177 100% 42%;
+  --primary-foreground: 220 57% 6%;
+  --secondary: 218 47% 17%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 219 54% 16%;
+  --muted-foreground: 210 34% 61%;
+  --accent: 177 100% 42%;
+  --accent-foreground: 220 57% 6%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  
-  --border: 220 20% 18%;
-  --input: 220 20% 18%;
-  --ring: 243 75% 65%;
-
-  --sidebar: 220 20% 8%;
-  --sidebar-foreground: 210 20% 98%;
-  --sidebar-primary: 243 75% 65%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 20% 15%;
-  --sidebar-accent-foreground: 210 20% 98%;
-  --sidebar-border: 220 20% 15%;
-  --sidebar-ring: 243 75% 65%;
+  --border: 220 30% 16%;
+  --input: 220 30% 16%;
+  --ring: 177 100% 42%;
+  --sidebar: 220 60% 5%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-primary: 177 100% 42%;
+  --sidebar-primary-foreground: 220 57% 6%;
+  --sidebar-accent: 218 47% 17%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 220 30% 12%;
+  --sidebar-ring: 177 100% 42%;
 }
 
 @layer base {
@@ -149,4 +171,19 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+}
+
+@keyframes arc-pulse {
+  0% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(2.2); opacity: 0; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+.arc-pulse-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--arc-teal);
+  animation: arc-pulse 2s ease-out infinite;
 }

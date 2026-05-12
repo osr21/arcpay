@@ -1,14 +1,10 @@
 import { useGetInvoice, usePayInvoice, getGetInvoiceQueryKey } from "@workspace/api-client-react";
 import { useRoute } from "wouter";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate, truncateAddress } from "@/lib/utils";
 import {
-  Loader2, Shield, Hexagon, CheckCircle2, ArrowRight,
-  AlertTriangle, Wallet, ExternalLink, RefreshCw,
+  Loader2, Shield, CheckCircle2, ArrowRight,
+  AlertTriangle, Wallet, ExternalLink, RefreshCw, Lock,
 } from "lucide-react";
-import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/contexts/wallet-context";
@@ -16,20 +12,12 @@ import { useOnChainPay, type PayStep } from "@/hooks/use-on-chain-pay";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { contractsDeployed, getDeployedChainName, getExplorerUrl } from "@/lib/onchain";
 
-// ── Step definitions ─────────────────────────────────────────────────────────
-
-const ALL_STEPS: PayStep[] = [
-  "approving", "approved",
-  "funding", "funded",
-  "releasing",
-  "minting",
-  "confirmed",
-];
+const ALL_STEPS: PayStep[] = ["approving","approved","funding","funded","releasing","minting","confirmed"];
 
 const STEP_LABEL: Record<PayStep, string> = {
   idle: "",
-  approving: "Approve USDC spending",
-  approved: "USDC approved",
+  approving: "Approve token spending",
+  approved: "Token approved",
   funding: "Lock funds in escrow",
   funded: "Escrow funded",
   releasing: "Release to payee",
@@ -39,17 +27,7 @@ const STEP_LABEL: Record<PayStep, string> = {
 };
 
 const STEP_TX_KEY: Partial<Record<PayStep, keyof ReturnType<typeof useOnChainPay>["txHashes"]>> = {
-  approved: "approve",
-  funded: "fund",
-  confirmed: "release",
-  minting: "mint",
-};
-
-const BUTTON_LABEL: Partial<Record<PayStep, string>> = {
-  approving: "Step 1/4 — Approving...",
-  funding:   "Step 2/4 — Funding escrow...",
-  releasing: "Step 3/4 — Releasing...",
-  minting:   "Step 4/4 — Minting NFT...",
+  approved: "approve", funded: "fund", confirmed: "release", minting: "mint",
 };
 
 export default function PayPage() {
@@ -69,20 +47,15 @@ export default function PayPage() {
     useTokenBalance(address as `0x${string}` | null, currency);
 
   const payInvoice = usePayInvoice();
-  const isPaying = ["approving", "approved", "funding", "funded", "releasing", "minting"].includes(step);
+  const isPaying = ["approving","approved","funding","funded","releasing","minting"].includes(step);
   const isContractsDeployed = contractsDeployed();
-
   const explorerBase = `${getExplorerUrl()}/tx/`;
+  const stepIndex = ALL_STEPS.indexOf(step);
 
   const handlePay = async () => {
     if (!invoice || !address) return;
     if (step === "error") { reset(); return; }
-
-    // Parse dueDate as unix timestamp if present
-    const dueDate = invoice.dueDate
-      ? Math.floor(new Date(invoice.dueDate).getTime() / 1000)
-      : 0;
-
+    const dueDate = invoice.dueDate ? Math.floor(new Date(invoice.dueDate).getTime() / 1000) : 0;
     await pay({
       invoiceId: invoice.id,
       payee: invoice.fromAddress as `0x${string}`,
@@ -96,10 +69,7 @@ export default function PayPage() {
             onSuccess: (data) => {
               queryClient.setQueryData(getGetInvoiceQueryKey(id), data);
               refetchBalance();
-              toast({
-                title: "Payment settled on-chain",
-                description: "Transaction confirmed. Invoice marked as paid.",
-              });
+              toast({ title: "Payment settled on-chain", description: "Transaction confirmed. Invoice marked as paid." });
             },
           }
         );
@@ -107,315 +77,326 @@ export default function PayPage() {
     });
   };
 
-  // ── Loading / not found ───────────────────────────────────────────────────
+  const insufficientBalance = balance !== null && parseFloat(balance) < parseFloat(invoice?.amount ?? "0");
+
+  // Loading
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div style={{ minHeight: "100vh", background: "var(--arc-navy)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Loader2 style={{ color: "var(--arc-teal)", animation: "spin 1s linear infinite" }} size={32} />
       </div>
     );
   }
 
+  // Not found
   if (!invoice) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader>
-            <CardTitle>Invoice Not Found</CardTitle>
-            <CardDescription>This invoice does not exist or has been removed.</CardDescription>
-          </CardHeader>
-        </Card>
+      <div style={{ minHeight: "100vh", background: "var(--arc-navy)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 16, padding: 48, textAlign: "center", maxWidth: 400 }}>
+          <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 11, letterSpacing: "0.15em", marginBottom: 16 }}>{"{NOT FOUND}"}</div>
+          <h2 style={{ color: "var(--arc-white)", fontSize: 20, fontWeight: 600, margin: "0 0 8px" }}>Invoice Not Found</h2>
+          <p style={{ color: "var(--arc-muted)", margin: 0, fontSize: 14 }}>This invoice does not exist or has been removed.</p>
+        </div>
       </div>
     );
   }
 
-  const insufficientBalance = balance !== null && parseFloat(balance) < parseFloat(invoice.amount);
-  const stepIndex = ALL_STEPS.indexOf(step);
-
   return (
-    <div className="min-h-screen bg-secondary/30 flex flex-col">
-      {/* Header */}
-      <header className="bg-background border-b py-4 px-6 flex justify-between items-center sticky top-0 z-10">
-        <div className="flex items-center gap-2">
-          <Hexagon className="h-6 w-6 text-primary fill-primary/20" />
-          <span className="font-sans font-bold tracking-tight">ArcPay Checkout</span>
-        </div>
-        <div className="flex items-center gap-3">
-          {isConnected && address && (
-            <span className="text-xs font-mono text-muted-foreground bg-muted px-2 py-1 rounded">
-              {truncateAddress(address)}
-            </span>
-          )}
-          <div className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-green-500" />
-            Arc Network
-          </div>
-        </div>
-      </header>
+    <div style={{ minHeight: "100vh", background: "var(--arc-navy)", color: "var(--arc-white)", fontFamily: "'Space Grotesk', system-ui, sans-serif", display: "flex", flexDirection: "column", position: "relative", overflow: "hidden" }}>
 
-      <main className="flex-1 flex items-center justify-center p-4 md:p-8">
-        <div className="w-full max-w-4xl grid gap-8 md:grid-cols-5 items-start">
+      {/* Background decorative arcs */}
+      <div style={{ position: "absolute", top: 0, right: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 0, overflow: "hidden" }}>
+        <svg style={{ position: "absolute", top: "-20%", right: "-10%", width: "75%", height: "75%", opacity: 0.03 }} viewBox="0 0 1000 1000" fill="none">
+          <path d="M1000 500C1000 223.858 776.142 0 500 0C223.858 0 0 223.858 0 500" stroke="white" strokeWidth="2" strokeDasharray="10 10"/>
+          <path d="M900 500C900 279.086 720.914 100 500 100C279.086 100 100 279.086 100 500" stroke="white" strokeWidth="1"/>
+          <path d="M800 500C800 334.315 665.685 200 500 200C334.315 200 200 334.315 200 500" stroke="white" strokeWidth="1.5" strokeDasharray="5 5"/>
+        </svg>
+        <div style={{ position: "absolute", top: 0, right: 0, width: 600, height: 600, borderRadius: "50%", filter: "blur(120px)", background: "radial-gradient(circle, rgba(0,212,200,0.06) 0%, transparent 70%)" }} />
+      </div>
 
-          {/* ── Invoice summary ─────────────────────────────────────────── */}
-          <div className="md:col-span-3 space-y-6">
-            <div>
-              <InvoiceStatusBadge status={invoice.status} />
-              <h1 className="text-4xl font-bold tracking-tight mt-4 mb-2">{invoice.title}</h1>
-              <p className="text-xl text-muted-foreground font-mono">Invoice #{invoice.invoiceNumber}</p>
+      <div style={{ position: "relative", zIndex: 10, maxWidth: 1100, width: "100%", margin: "0 auto", padding: "0 24px", display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+
+        {/* Header */}
+        <header style={{ height: 72, display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--arc-border)", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "var(--arc-card)", border: "1px solid var(--arc-border)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+                <path d="M14 2L26 8.5V19.5L14 26L2 19.5V8.5L14 2Z" stroke="var(--arc-teal)" strokeWidth="1.5" fill="none"/>
+                <circle cx="14" cy="14" r="2.5" fill="var(--arc-teal)"/>
+              </svg>
             </div>
+            <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.02em" }}>ArcPay</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {isConnected && address && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--arc-card)", border: "1px solid var(--arc-border)", padding: "6px 12px", borderRadius: 8 }}>
+                <div style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--arc-teal)", boxShadow: "0 0 5px var(--arc-teal)" }} />
+                <span style={{ fontSize: 11, fontFamily: "'Space Mono', monospace", color: "var(--arc-muted)" }}>{truncateAddress(address)}</span>
+              </div>
+            )}
+            <div style={{ fontSize: 11, fontFamily: "'Space Mono', monospace", color: "var(--arc-muted)", background: "var(--arc-card)", border: "1px solid var(--arc-border)", padding: "6px 12px", borderRadius: 99 }}>
+              Powered by Arc Network
+            </div>
+          </div>
+        </header>
 
-            <Card className="shadow-sm">
-              <CardContent className="p-0">
-                <div className="bg-muted/50 p-6 border-b flex justify-between items-end">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground mb-1">Amount Due</p>
-                    <div className="text-4xl font-mono font-bold flex items-center gap-3">
-                      {invoice.privacyEnabled ? (
-                        <>
-                          <Shield className="h-6 w-6 text-muted-foreground" />
-                          <span className="text-muted-foreground italic text-2xl">Hidden</span>
-                        </>
-                      ) : (
-                        formatCurrency(invoice.amount, invoice.currency)
-                      )}
-                    </div>
-                  </div>
-                  {invoice.privacyEnabled && (
-                    <Badge variant="outline" className="bg-background">Private Transaction</Badge>
-                  )}
+        {/* Main content */}
+        <main style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr minmax(340px, 420px)", gap: 32, padding: "48px 0", alignItems: "start" }}>
+
+          {/* Left — Invoice details */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 16, padding: 36, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)" }}>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
+                <div style={{ fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)", fontSize: 12, letterSpacing: "0.15em", fontWeight: 700 }}>
+                  {`{INVOICE #${invoice.invoiceNumber}}`}
                 </div>
-
-                <div className="p-6 grid sm:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Billed By</h4>
-                    <p className="font-mono text-sm bg-muted/50 p-2 rounded border">{truncateAddress(invoice.fromAddress)}</p>
+                {invoice.status === "paid" ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 99, background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.2)" }}>
+                    <CheckCircle2 size={12} style={{ color: "#22C55E" }} />
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "#22C55E", letterSpacing: "0.06em", textTransform: "uppercase" }}>PAID</span>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Billed To</h4>
-                    <p className="font-mono text-sm bg-muted/50 p-2 rounded border">{truncateAddress(invoice.toAddress)}</p>
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Issue Date</h4>
-                    <p className="text-sm font-medium">{formatDate(invoice.createdAt)}</p>
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Due Date</h4>
-                    <p className="text-sm font-medium">{invoice.dueDate ? formatDate(invoice.dueDate) : "Upon receipt"}</p>
-                  </div>
-                </div>
-
-                {invoice.description && (
-                  <div className="p-6 border-t bg-background">
-                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Description</h4>
-                    <p className="text-sm">{invoice.description}</p>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 99, background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.2)" }}>
+                    <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", animation: "arc-pulse 2s ease-out infinite" }} />
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "#F59E0B", letterSpacing: "0.06em", textTransform: "uppercase", fontFamily: "'Space Mono', monospace" }}>AWAITING PAYMENT</span>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+
+              <div style={{ marginBottom: 32 }}>
+                <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--arc-muted)", marginBottom: 8 }}>Amount Due</div>
+                {invoice.privacyEnabled ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 36, fontWeight: 700 }}>
+                    <Shield size={24} style={{ color: "var(--arc-muted)" }} />
+                    <span style={{ color: "var(--arc-muted)", fontSize: 22, fontStyle: "italic" }}>Hidden</span>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 46, fontWeight: 700, letterSpacing: "-0.03em", fontFamily: "'Space Mono', monospace" }}>
+                    {invoice.amount.replace(/\.00$/, "")}{" "}
+                    <span style={{ color: "var(--arc-teal)", fontSize: 32 }}>{currency}</span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 28 }}>
+                <div>
+                  <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--arc-muted)", marginBottom: 6 }}>From</div>
+                  <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 3 }}>{truncateAddress(invoice.fromAddress)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--arc-muted)", marginBottom: 6 }}>To (Recipient)</div>
+                  <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 3 }}>{truncateAddress(invoice.toAddress)}</div>
+                </div>
+              </div>
+
+              <div style={{ borderTop: "1px solid var(--arc-border)", paddingTop: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+                <h1 style={{ color: "var(--arc-white)", fontSize: 20, fontWeight: 600, margin: 0 }}>{invoice.title}</h1>
+                {invoice.description && <p style={{ color: "var(--arc-muted)", fontSize: 14, margin: 0 }}>{invoice.description}</p>}
+                <div style={{ display: "flex", gap: 24, marginTop: 4 }}>
+                  <div>
+                    <div style={{ fontSize: 11, color: "var(--arc-muted-2)", marginBottom: 2 }}>Created</div>
+                    <div style={{ fontSize: 13, fontFamily: "'Space Mono', monospace" }}>{formatDate(invoice.createdAt)}</div>
+                  </div>
+                  {invoice.dueDate && (
+                    <div>
+                      <div style={{ fontSize: 11, color: "var(--arc-muted-2)", marginBottom: 2 }}>Due</div>
+                      <div style={{ fontSize: 13, fontFamily: "'Space Mono', monospace" }}>{formatDate(invoice.dueDate)}</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
           </div>
 
-          {/* ── Payment widget ──────────────────────────────────────────── */}
-          <div className="md:col-span-2">
-            <Card className="sticky top-24 shadow-md border-primary/20 border-2">
-              <CardHeader className="bg-primary/5 pb-4">
-                <CardTitle className="text-lg">Payment Settlement</CardTitle>
-                <CardDescription>
-                  {isContractsDeployed ? "Live on-chain settlement via Arc Network" : "Contracts not yet deployed"}
-                </CardDescription>
-              </CardHeader>
+          {/* Right — Payment widget */}
+          <div style={{ position: "sticky", top: 24 }}>
+            <div style={{ background: "var(--arc-card)", border: "1px solid var(--arc-border)", borderRadius: 16, padding: 28 }}>
 
-              {/* ── Already paid ── */}
+              <h2 style={{ fontSize: 22, fontWeight: 700, margin: "0 0 6px", letterSpacing: "-0.02em" }}>Complete Payment</h2>
+              <p style={{ color: "var(--arc-muted)", fontSize: 13, margin: "0 0 24px" }}>
+                {isContractsDeployed ? "Live on-chain settlement via Arc Network escrow" : "Contracts not yet deployed"}
+              </p>
+
+              {/* Already paid */}
               {invoice.status === "paid" ? (
-                <CardContent className="pt-6 text-center space-y-4">
-                  <div className="mx-auto w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                    <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+                <div style={{ textAlign: "center", padding: "16px 0" }}>
+                  <div style={{ width: 56, height: 56, borderRadius: "50%", background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.2)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+                    <CheckCircle2 size={28} style={{ color: "#22C55E" }} />
                   </div>
-                  <h3 className="text-xl font-bold">Payment Complete</h3>
-                  <p className="text-sm text-muted-foreground">
+                  <h3 style={{ color: "var(--arc-white)", fontSize: 18, fontWeight: 700, margin: "0 0 6px" }}>Payment Complete</h3>
+                  <p style={{ color: "var(--arc-muted)", fontSize: 13, margin: "0 0 20px" }}>
                     Settled on {invoice.paidAt ? formatDate(invoice.paidAt) : "—"}.
                   </p>
                   {invoice.txHash && (
-                    <Button variant="outline" className="w-full gap-2" asChild>
-                      <a href={`${explorerBase}${invoice.txHash}`} target="_blank" rel="noreferrer">
-                        <ExternalLink className="h-4 w-4" />
-                        View Transaction Receipt
-                      </a>
-                    </Button>
+                    <a href={`${explorerBase}${invoice.txHash}`} target="_blank" rel="noreferrer" style={{
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                      color: "var(--arc-teal)", fontSize: 13, textDecoration: "none",
+                      border: "1px solid var(--arc-teal-dim)", borderRadius: 8, padding: "10px 16px",
+                      background: "var(--arc-teal-glow)",
+                    }}>
+                      <ExternalLink size={14} /> View Transaction Receipt
+                    </a>
                   )}
-                </CardContent>
+                </div>
 
-              /* ── Cancelled ── */
               ) : invoice.status === "cancelled" ? (
-                <CardContent className="pt-6 text-center">
-                  <h3 className="text-xl font-bold text-muted-foreground">Invoice Cancelled</h3>
-                  <p className="text-sm text-muted-foreground mt-2">This invoice is no longer valid.</p>
-                </CardContent>
+                <div style={{ textAlign: "center", padding: "24px 0" }}>
+                  <h3 style={{ color: "var(--arc-muted)", fontSize: 18, fontWeight: 600, margin: "0 0 6px" }}>Invoice Cancelled</h3>
+                  <p style={{ color: "var(--arc-muted-2)", fontSize: 13, margin: 0 }}>This invoice is no longer valid.</p>
+                </div>
 
-              /* ── Payable ── */
               ) : (
-                <>
-                  <CardContent className="pt-6 space-y-4">
-                    {/* Contracts not deployed warning */}
-                    {!isContractsDeployed && (
-                      <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300">
-                        <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                        <span>
-                          Contracts not yet deployed. Run the Hardhat deploy script and set{" "}
-                          <code className="font-mono">VITE_INVOICE_REGISTRY_ADDRESS</code> in{" "}
-                          <code className="font-mono">.env.local</code>.
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+
+                  {/* Contracts not deployed warning */}
+                  {!isContractsDeployed && (
+                    <div style={{ display: "flex", gap: 10, borderRadius: 10, border: "1px solid rgba(245,158,11,0.25)", background: "rgba(245,158,11,0.08)", padding: 14, fontSize: 12, color: "#FBBF24" }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span>Contracts not deployed. Set <code>VITE_INVOICE_REGISTRY_ADDRESS</code> in <code>.env.local</code>.</span>
+                    </div>
+                  )}
+
+                  {/* Network */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 8, padding: "10px 14px", fontSize: 12 }}>
+                    <span style={{ color: "var(--arc-muted)" }}>Settlement network</span>
+                    <span style={{ color: "var(--arc-white)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--arc-teal)", boxShadow: "0 0 4px var(--arc-teal)", display: "inline-block" }} />
+                      {getDeployedChainName()}
+                    </span>
+                  </div>
+
+                  {/* Balance */}
+                  {isConnected && (
+                    <div style={{ background: "var(--arc-navy-2)", border: "1px solid var(--arc-border)", borderRadius: 10, padding: 14 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
+                        <span style={{ color: "var(--arc-muted)" }}>Your {currency} balance</span>
+                        <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: "var(--arc-white)" }}>
+                          {isBalanceLoading ? <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} /> : balance !== null ? formatCurrency(balance, currency) : "—"}
                         </span>
                       </div>
-                    )}
-
-                    {/* Network row */}
-                    <div className="flex items-center justify-between text-xs text-muted-foreground border rounded-md p-3 bg-muted/30">
-                      <span>Settlement network</span>
-                      <span className="font-medium text-foreground flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-green-500 inline-block" />
-                        {getDeployedChainName()}
-                      </span>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                        <span style={{ color: "var(--arc-muted)" }}>Amount due</span>
+                        <span style={{ fontFamily: "'Space Mono', monospace", fontWeight: 500, color: "var(--arc-white)" }}>{formatCurrency(invoice.amount, currency)}</span>
+                      </div>
+                      {insufficientBalance && (
+                        <p style={{ fontSize: 11, color: "var(--arc-danger)", margin: "8px 0 0" }}>
+                          Insufficient balance. Get testnet {currency} from the Circle faucet.
+                        </p>
+                      )}
                     </div>
+                  )}
 
-                    {/* Balance */}
-                    {isConnected && (
-                      <div className="bg-muted p-4 rounded-lg space-y-2 border">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-muted-foreground">Your {currency} balance</span>
-                          <span className="font-mono font-medium">
-                            {isBalanceLoading ? (
-                              <Loader2 className="h-3 w-3 animate-spin inline" />
-                            ) : balance !== null ? (
-                              formatCurrency(balance, currency)
-                            ) : "—"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-muted-foreground">Amount due</span>
-                          <span className="font-mono font-medium">{formatCurrency(invoice.amount, currency)}</span>
-                        </div>
-                        {insufficientBalance && (
-                          <p className="text-xs text-red-500 pt-1">
-                            Insufficient balance. Get testnet {currency} from the Circle faucet.
-                          </p>
-                        )}
-                      </div>
-                    )}
+                  {/* Step progress */}
+                  {step !== "idle" && step !== "error" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {ALL_STEPS.map((s, i) => {
+                        const isDone = i < stepIndex || step === "confirmed";
+                        const isActive = s === step;
+                        const isPending = !isDone && !isActive;
+                        const txKey = STEP_TX_KEY[s];
+                        const txHash = txKey ? txHashes[txKey] : undefined;
+                        return (
+                          <div key={s} style={{
+                            display: "flex", alignItems: "center", gap: 10, fontSize: 12,
+                            color: isActive ? "var(--arc-teal)" : isDone ? "var(--arc-muted)" : "rgba(122,155,190,0.35)",
+                            fontWeight: isActive ? 600 : 400,
+                          }}>
+                            {isDone ? <CheckCircle2 size={13} style={{ color: "var(--arc-success)", flexShrink: 0 }} /> :
+                             isActive ? <Loader2 size={13} style={{ animation: "spin 1s linear infinite", flexShrink: 0, color: "var(--arc-teal)" }} /> :
+                             <span style={{ width: 13, height: 13, borderRadius: "50%", border: "1px solid currentColor", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 8, flexShrink: 0 }}>{i+1}</span>}
+                            <span style={{ flex: 1 }}>{STEP_LABEL[s]}</span>
+                            {isDone && txHash && (
+                              <a href={`${explorerBase}${txHash}`} target="_blank" rel="noreferrer" style={{ color: "var(--arc-teal)", textDecoration: "none", fontSize: 11 }}>Tx ↗</a>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
-                    {/* Step progress tracker */}
-                    {step !== "idle" && step !== "error" && (
-                      <div className="space-y-2 py-1">
-                        {ALL_STEPS.map((s, i) => {
-                          const isDone = i < stepIndex || step === "confirmed";
-                          const isActive = s === step;
-                          const isPending = !isDone && !isActive;
-                          const txKey = STEP_TX_KEY[s];
-                          const txHash = txKey ? txHashes[txKey] : undefined;
-                          return (
-                            <div
-                              key={s}
-                              className={`flex items-center gap-2 text-xs transition-colors ${
-                                isActive ? "text-primary font-medium"
-                                : isDone ? "text-muted-foreground"
-                                : isPending ? "text-muted-foreground/40"
-                                : ""
-                              }`}
-                            >
-                              {isDone ? (
-                                <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
-                              ) : isActive ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin flex-shrink-0" />
-                              ) : (
-                                <span className="h-3.5 w-3.5 rounded-full border border-current flex items-center justify-center text-[8px] flex-shrink-0">
-                                  {i + 1}
-                                </span>
-                              )}
-                              <span className="flex-1">{STEP_LABEL[s]}</span>
-                              {isDone && txHash && (
-                                <a href={`${explorerBase}${txHash}`} target="_blank" rel="noreferrer"
-                                  className="text-primary hover:underline ml-auto">
-                                  Tx ↗
-                                </a>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                  {/* Error */}
+                  {step === "error" && error && (
+                    <div style={{ display: "flex", gap: 10, borderRadius: 10, border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.08)", padding: 14, fontSize: 12, color: "var(--arc-danger)" }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span>{error}</span>
+                    </div>
+                  )}
 
-                    {/* Error */}
-                    {step === "error" && error && (
-                      <div className="flex gap-2 rounded-md border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-800 p-3 text-xs text-red-700 dark:text-red-300">
-                        <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                        <span>{error}</span>
-                      </div>
-                    )}
-                  </CardContent>
-
-                  <CardFooter className="flex-col gap-3 pt-2 pb-6 px-6">
+                  {/* CTA button */}
+                  <div style={{ marginTop: 4 }}>
                     {step === "confirmed" ? (
-                      <div className="w-full text-center space-y-3">
-                        <div className="mx-auto w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                          <CheckCircle2 className="h-6 w-6 text-green-600" />
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.2)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px" }}>
+                          <CheckCircle2 size={22} style={{ color: "#22C55E" }} />
                         </div>
-                        <p className="text-sm font-medium">Payment settled on-chain!</p>
-                        {txHashes.mint && (
-                          <p className="text-xs text-muted-foreground">Receipt NFT minted to payee.</p>
-                        )}
+                        <p style={{ fontWeight: 600, fontSize: 14, margin: "0 0 6px" }}>Payment settled on-chain!</p>
+                        {txHashes.mint && <p style={{ color: "var(--arc-muted)", fontSize: 12, margin: "0 0 12px" }}>Receipt NFT minted to payee.</p>}
                         {txHashes.release && (
-                          <Button variant="outline" size="sm" className="gap-2" asChild>
-                            <a href={`${explorerBase}${txHashes.release}`} target="_blank" rel="noreferrer">
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              View Receipt
-                            </a>
-                          </Button>
+                          <a href={`${explorerBase}${txHashes.release}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--arc-teal)", fontSize: 13, textDecoration: "none", border: "1px solid var(--arc-teal-dim)", borderRadius: 8, padding: "9px 16px", background: "var(--arc-teal-glow)" }}>
+                            <ExternalLink size={13} /> View Receipt
+                          </a>
                         )}
                       </div>
                     ) : !isConnected ? (
-                      <Button className="w-full h-12 text-base gap-2" onClick={connect}>
-                        <Wallet className="h-5 w-5" />
-                        Connect Wallet to Pay
-                      </Button>
+                      <button onClick={connect} style={{ width: "100%", padding: "14px", borderRadius: 10, border: "none", cursor: "pointer", background: "var(--arc-teal)", color: "var(--arc-navy)", fontWeight: 700, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "'Space Grotesk', system-ui, sans-serif", boxShadow: "0 4px 16px rgba(0,212,200,0.25)" }}>
+                        <Wallet size={18} /> Connect Wallet to Pay
+                      </button>
                     ) : !isCorrectChain && isContractsDeployed ? (
-                      <Button variant="outline" className="w-full h-12 text-base gap-2" onClick={switchToDeployedChain}>
-                        <RefreshCw className="h-4 w-4" />
-                        Switch to {getDeployedChainName()}
-                      </Button>
+                      <button onClick={switchToDeployedChain} style={{ width: "100%", padding: "14px", borderRadius: 10, border: "1px solid var(--arc-border)", cursor: "pointer", background: "transparent", color: "var(--arc-white)", fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+                        <RefreshCw size={16} /> Switch to {getDeployedChainName()}
+                      </button>
                     ) : (
-                      <Button
-                        className="w-full h-12 text-base group"
+                      <button
                         onClick={handlePay}
                         disabled={isPaying || insufficientBalance || !isContractsDeployed}
-                      >
+                        style={{
+                          width: "100%", padding: "14px", borderRadius: 10, border: "none", cursor: isPaying || insufficientBalance || !isContractsDeployed ? "not-allowed" : "pointer",
+                          background: isPaying || insufficientBalance || !isContractsDeployed ? "rgba(0,212,200,0.3)" : "var(--arc-teal)",
+                          color: "var(--arc-navy)", fontWeight: 700, fontSize: 15,
+                          display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                          fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                          boxShadow: isPaying || insufficientBalance ? "none" : "0 4px 16px rgba(0,212,200,0.25)",
+                          transition: "all 0.2s",
+                          opacity: insufficientBalance ? 0.6 : 1,
+                        }}>
                         {isPaying ? (
-                          <>
-                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                            {BUTTON_LABEL[step] ?? "Processing..."}
-                          </>
+                          <><Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} /> Processing...</>
                         ) : step === "error" ? (
-                          <>
-                            <RefreshCw className="mr-2 h-5 w-5" />
-                            Retry Payment
-                          </>
+                          <><RefreshCw size={18} /> Retry Payment</>
                         ) : (
-                          <>
-                            Pay {formatCurrency(invoice.amount, currency)}
-                            <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-                          </>
+                          <>Pay {!invoice.privacyEnabled && formatCurrency(invoice.amount, currency)} <ArrowRight size={18} /></>
                         )}
-                      </Button>
+                      </button>
                     )}
+                  </div>
 
-                    <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground w-full">
-                      <Shield className="h-3 w-3" />
-                      <span>Secured by Arc Network smart contracts</span>
-                    </div>
-                  </CardFooter>
-                </>
+                  {/* Shield note */}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--arc-muted-2)", fontSize: 11 }}>
+                    <Shield size={12} />
+                    <span>Secured by Arc Network escrow smart contracts</span>
+                  </div>
+
+                </div>
               )}
-            </Card>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+
+        {/* Footer */}
+        <footer style={{ borderTop: "1px solid var(--arc-border)", padding: "16px 0", textAlign: "center" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontFamily: "'Space Mono', monospace", color: "var(--arc-muted-2)" }}>
+            <Lock size={11} />
+            <span>ArcPay escrow contract · 0xfbbB…3Bdd · Arc Testnet</span>
+          </div>
+        </footer>
+      </div>
+
+      <style>{`
+        @keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+        @keyframes arc-pulse { 0%{transform:scale(1);opacity:.8} 50%{transform:scale(2.2);opacity:0} 100%{transform:scale(1);opacity:0} }
+      `}</style>
     </div>
   );
 }
