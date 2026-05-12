@@ -1,0 +1,23 @@
+/* Arc Network — ArcPay dark theme tokens */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  --arc-navy:        #070E1A;
+  --arc-navy-2:      #0D1B2E;
+  --arc-navy-3:      #132240;
+  --arc-card:        #111D30;
+  --arc-card-hover:  #172441;
+  --arc-border:      rgba(255,255,255,0.07);
+  --arc-teal:        #00D4C8;
+  --arc-teal-dim:    rgba(0,212,200,0.15);
+  --arc-teal-glow:   rgba(0,212,200,0.08);
+  --arc-gold:        #C9A84C;
+  --arc-white:       #FFFFFF;
+  --arc-muted:       #7A9BBE;
+  --arc-muted-2:     #4A6A8E;
+  --arc-success:     #22C55E;
+  --arc-warning:     #F59E0B;
+  --arc-danger:      #EF4444;
+  --arc-font-sans:   'Space Grotesk', system-ui, sans-serif;
+  --arc-font-mono:   'Space Mono', 'Courier New', monospace;
+}
