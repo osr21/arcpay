@@ -164,35 +164,30 @@ export function contractsDeployed(): boolean {
 }
 
 /**
- * Returns EIP-1559 gas overrides with a 3× multiplier on the live base fee.
- * Arc Testnet has sub-second block times — if a tx is still pending after 1s
- * the gas price is almost certainly below the mempool minimum.
- * We also fetch gasPrice directly as a secondary source since estimateFeesPerGas
- * can return stale values on lesser-known chains.
+ * Returns LEGACY gas overrides (type-0 transaction).
+ *
+ * Arc Testnet technically supports EIP-1559 but MetaMask/Rabby override
+ * maxFeePerGas on unrecognized chains with their own (often wrong) estimate,
+ * causing transactions to be silently dropped from the mempool.
+ *
+ * Sending a legacy gasPrice transaction bypasses the wallet override entirely
+ * and reliably confirms on Arc — confirmed in testing: 55k gas, ~1 block wait.
+ *
+ * gasPrice = live price × 2 (well above the fixed 20 Gwei base fee).
+ * Fallback = 60 Gwei if RPC is unreachable.
  */
-export async function getGasOverrides(): Promise<{
-  maxFeePerGas: bigint;
-  maxPriorityFeePerGas: bigint;
-}> {
+export async function getGasOverrides(): Promise<{ gasPrice: bigint }> {
   try {
     const publicClient = await getPublicClient();
-
-    // Fetch both independently and take the max for safety
-    const [fees, gasPrice] = await Promise.all([
-      publicClient.estimateFeesPerGas().catch(() => null),
-      publicClient.getGasPrice().catch(() => null),
+    const gp = await Promise.race<bigint>([
+      publicClient.getGasPrice(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("timeout")), 5_000)
+      ),
     ]);
-
-    const baseFee = fees?.maxFeePerGas ?? gasPrice ?? BigInt(20e9);
-    const priority = fees?.maxPriorityFeePerGas ?? BigInt(2e9);
-
-    return {
-      maxFeePerGas: baseFee * 3n,
-      maxPriorityFeePerGas: priority * 3n,
-    };
+    return { gasPrice: gp * 2n };
   } catch {
-    // Fallback: 150 Gwei max fee, 6 Gwei priority
-    return { maxFeePerGas: BigInt(150e9), maxPriorityFeePerGas: BigInt(6e9) };
+    return { gasPrice: BigInt(60e9) }; // 60 Gwei fallback
   }
 }
 
