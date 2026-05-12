@@ -1,15 +1,15 @@
-export const ARC_TESTNET_CHAIN_ID = "0x11D5";
+export const ARC_TESTNET_CHAIN_ID = "0x4cef52"; // Chain ID 5042002
 
 export const ARC_TESTNET = {
   chainId: ARC_TESTNET_CHAIN_ID,
   chainName: "Arc Network Testnet",
   nativeCurrency: {
-    name: "ARC",
-    symbol: "ARC",
+    name: "USDC",
+    symbol: "USDC",
     decimals: 18,
   },
   rpcUrls: ["https://rpc.testnet.arc.network"],
-  blockExplorerUrls: ["https://explorer.testnet.arc.network"],
+  blockExplorerUrls: ["https://testnet.arcscan.app"],
 };
 
 export const ARC_MAINNET_CHAIN_ID = "0x11D4";
@@ -26,6 +26,7 @@ export const ARC_MAINNET = {
   blockExplorerUrls: ["https://explorer.arc.network"],
 };
 
+export const ARC_TESTNET_CHAIN_ID_DECIMAL = 5042002;
 export const SUPPORTED_CHAIN_IDS = [ARC_TESTNET_CHAIN_ID, ARC_MAINNET_CHAIN_ID];
 
 export function getChainName(chainId: string): string {

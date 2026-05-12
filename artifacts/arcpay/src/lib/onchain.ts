@@ -15,14 +15,14 @@ import { sepolia, hardhat } from "viem/chains";
 
 // Arc Network Testnet chain definition
 export const arcTestnet: Chain = {
-  id: 4565,
+  id: 5042002,
   name: "Arc Network Testnet",
-  nativeCurrency: { name: "ARC", symbol: "ARC", decimals: 18 },
+  nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
   rpcUrls: {
     default: { http: ["https://rpc.testnet.arc.network"] },
   },
   blockExplorers: {
-    default: { name: "Arc Explorer", url: "https://explorer.testnet.arc.network" },
+    default: { name: "ArcScan", url: "https://testnet.arcscan.app" },
   },
   testnet: true,
 };
@@ -109,7 +109,7 @@ export function getDeployedChainIdHex(): string {
 /** Human-readable name of the deployed chain */
 export function getDeployedChainName(): string {
   const id = getDeployedChainId();
-  if (id === 4565) return "Arc Network Testnet";
+  if (id === 5042002) return "Arc Network Testnet";
   if (id === 4564) return "Arc Network";
   if (id === 11155111) return "Sepolia Testnet";
   if (id === 1) return "Ethereum Mainnet";
@@ -120,8 +120,8 @@ export function getDeployedChainName(): string {
 /** Block explorer base URL for the deployed chain */
 export function getExplorerUrl(): string {
   const id = getDeployedChainId();
-  if (id === 4565) return "https://explorer.testnet.arc.network";
-  if (id === 4564) return "https://explorer.arc.network";
+  if (id === 5042002) return "https://testnet.arcscan.app";
+  if (id === 4564) return "https://arcscan.app";
   if (id === 11155111) return "https://sepolia.etherscan.io";
   if (id === 1) return "https://etherscan.io";
   return "https://sepolia.etherscan.io";
@@ -130,12 +130,12 @@ export function getExplorerUrl(): string {
 /** wallet_addEthereumChain params for the deployed chain */
 export function getDeployedChainParams() {
   const id = getDeployedChainId();
-  if (id === 4565) return {
-    chainId: "0x11D5",
+  if (id === 5042002) return {
+    chainId: "0x4cef52",
     chainName: "Arc Network Testnet",
-    nativeCurrency: { name: "ARC", symbol: "ARC", decimals: 18 },
+    nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
     rpcUrls: ["https://rpc.testnet.arc.network"],
-    blockExplorerUrls: ["https://explorer.testnet.arc.network"],
+    blockExplorerUrls: ["https://testnet.arcscan.app"],
   };
   if (id === 11155111) return {
     chainId: "0xaa36a7",

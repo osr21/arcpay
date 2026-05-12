@@ -69,6 +69,24 @@ A cross-border stablecoin invoice and payment platform built on Arc Network (EVM
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
 
+## Deployments
+
+### Sepolia Testnet
+- InvoiceRegistry: `0xa77710C5d06A829809b8149C602C71654a9F40bD`
+- PaymentEscrow: `0xC45A6938Fd656Ed48021A6C611396BF18b3C8EaA`
+- InvoiceNFT: `0x1e7e5166029e287ca6264456b88d200d1118289D`
+- USDC: `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` (Circle)
+- EURC: `0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4` (Circle)
+
+### Arc Network Testnet (chain ID 5042002, 0x4cef52)
+- InvoiceRegistry: `0xA789fD6D247529e6c2Cf9b7543140B0D1B7A1717`
+- PaymentEscrow: `0x25493fceaFe567390e7654b589Da61F2935eCF81`
+- InvoiceNFT: `0x70a5455619995b0c6c2e9edA7b8C928F801B2D0E`
+- USDC: `0x3600000000000000000000000000000000000000` (native system contract, ERC-20 interface, 6 decimals)
+- EURC: `0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a` (Circle)
+- Explorer: https://testnet.arcscan.app
+- Faucet: https://faucet.circle.com (select Arc Testnet, 20 USDC / 2 hrs)
+
 ## Gotchas
 
 - `HARDHAT_DISABLE_TELEMETRY_PROMPT=true` required when running `hardhat compile` non-interactively (e.g. in bash without a TTY)

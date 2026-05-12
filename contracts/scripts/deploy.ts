@@ -9,10 +9,10 @@ const TOKEN_ADDRESSES: Record<string, { usdc: string; eurc: string }> = {
     usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
     eurc: "0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4",
   },
-  // Arc Network Testnet — replace with actual addresses once live
+  // Arc Network Testnet — official addresses from docs.arc.network/arc/references/contract-addresses
   arc: {
-    usdc: process.env.ARC_USDC_ADDRESS ?? "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
-    eurc: process.env.ARC_EURC_ADDRESS ?? "0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4",
+    usdc: process.env.ARC_USDC_ADDRESS ?? "0x3600000000000000000000000000000000000000",
+    eurc: process.env.ARC_EURC_ADDRESS ?? "0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a",
   },
   // Local Hardhat network — deploy mock ERC-20 tokens
   hardhat: { usdc: "", eurc: "" },

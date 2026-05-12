@@ -37,7 +37,7 @@ const config: HardhatUserConfig = {
     arc: {
       url: ARC_TESTNET_RPC,
       accounts: [PRIVATE_KEY],
-      chainId: 4565,
+      chainId: 5042002,
     },
   },
   etherscan: {
