@@ -103,7 +103,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           account,
           chain: walletClient.chain,
         });
-        await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
+        await publicClient.waitForTransactionReceipt({ hash: approveTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, approve: approveTxHash }));
         setStep("approved");
 
@@ -123,7 +123,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           account,
           chain: walletClient.chain,
         });
-        const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash });
+        const fundReceipt = await publicClient.waitForTransactionReceipt({ hash: fundTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, fund: fundTxHash }));
         setStep("funded");
 
@@ -154,7 +154,7 @@ export function useOnChainPay(): UseOnChainPayResult {
           account,
           chain: walletClient.chain,
         });
-        await publicClient.waitForTransactionReceipt({ hash: releaseTxHash });
+        await publicClient.waitForTransactionReceipt({ hash: releaseTxHash, pollingInterval: 1500, timeout: 90_000 });
         setTxHashes((h) => ({ ...h, release: releaseTxHash }));
 
         // ── Step 4: Mint InvoiceNFT receipt (optional) ────────────────────
@@ -175,7 +175,7 @@ export function useOnChainPay(): UseOnChainPayResult {
               account,
               chain: walletClient.chain,
             });
-            await publicClient.waitForTransactionReceipt({ hash: mintTxHash });
+            await publicClient.waitForTransactionReceipt({ hash: mintTxHash, pollingInterval: 1500, timeout: 90_000 });
             setTxHashes((h) => ({ ...h, mint: mintTxHash }));
           } catch {
             // NFT minting is optional — don't fail the whole flow

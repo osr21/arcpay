@@ -30,7 +30,7 @@ import { Link } from "wouter";
 import { useWallet } from "@/contexts/wallet-context";
 import { useEffect, useState } from "react";
 import { useRegisterInvoice } from "@/hooks/use-register-invoice";
-import { contractsDeployed } from "@/lib/onchain";
+import { contractsDeployed, getExplorerUrl } from "@/lib/onchain";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -86,10 +86,17 @@ export default function InvoiceNew() {
       { data },
       {
         onSuccess: async (result) => {
-          // ── Step 2 (optional): register on-chain ───────────────────────
+          // Redirect immediately — don't block on chain confirmation
+          setPhase("done");
+          toast({
+            title: "Invoice created",
+            description: `Invoice ${result.invoiceNumber} created successfully.`,
+          });
+          setLocation(`/invoices/${result.id}`);
+
+          // ── Step 2 (optional): register on-chain in background ─────────
           if (isContractsDeployed && isConnected && data.status === "pending") {
-            setPhase("registering");
-            await register({
+            register({
               dbId: result.id,
               invoiceNumber: result.invoiceNumber,
               fromAddress: data.fromAddress,
@@ -97,15 +104,8 @@ export default function InvoiceNew() {
               amount: data.amount,
               currency: data.currency as "USDC" | "EURC",
               privacyEnabled: data.privacyEnabled,
-            });
+            }).catch(() => { /* background — errors surfaced by the hook */ });
           }
-
-          setPhase("done");
-          toast({
-            title: "Invoice created",
-            description: `Invoice ${result.invoiceNumber} created successfully.`,
-          });
-          setLocation(`/invoices/${result.id}`);
         },
         onError: () => {
           setPhase("idle");
@@ -174,7 +174,7 @@ export default function InvoiceNew() {
           <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-blue-500" />
           <span>Invoice registered on-chain (ID #{registration.onChainId.toString()})</span>
           <a
-            href={`https://sepolia.etherscan.io/tx/${registration.txHash}`}
+            href={`${getExplorerUrl()}/tx/${registration.txHash}`}
             target="_blank" rel="noreferrer"
             className="ml-auto flex items-center gap-1 text-xs underline opacity-70 hover:opacity-100"
           >

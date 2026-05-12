@@ -101,7 +101,11 @@ export function useRegisterInvoice(): UseRegisterInvoiceResult {
         chain: walletClient.chain,
       });
 
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash,
+        pollingInterval: 1500,
+        timeout: 90_000,
+      });
 
       // Parse InvoiceCreated event to get on-chain ID
       let onChainId = BigInt(0);
