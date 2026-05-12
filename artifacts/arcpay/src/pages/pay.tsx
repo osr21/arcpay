@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/contexts/wallet-context";
 import { useOnChainPay, type PayStep } from "@/hooks/use-on-chain-pay";
 import { useTokenBalance } from "@/hooks/use-token-balance";
-import { contractsDeployed } from "@/lib/onchain";
+import { contractsDeployed, getDeployedChainName, getExplorerUrl } from "@/lib/onchain";
 
 // ── Step definitions ─────────────────────────────────────────────────────────
 
@@ -57,7 +57,7 @@ export default function PayPage() {
   const id = params?.id ? parseInt(params.id, 10) : 0;
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { address, isConnected, isArcChain, connect, switchToArc } = useWallet();
+  const { address, isConnected, isCorrectChain, connect, switchToDeployedChain } = useWallet();
   const { step, txHashes, error, pay, reset, isDeployed } = useOnChainPay();
 
   const { data: invoice, isLoading } = useGetInvoice(id, {
@@ -72,9 +72,7 @@ export default function PayPage() {
   const isPaying = ["approving", "approved", "funding", "funded", "releasing", "minting"].includes(step);
   const isContractsDeployed = contractsDeployed();
 
-  const explorerBase = isArcChain
-    ? "https://explorer.testnet.arc.network/tx/"
-    : "https://sepolia.etherscan.io/tx/";
+  const explorerBase = `${getExplorerUrl()}/tx/`;
 
   const handlePay = async () => {
     if (!invoice || !address) return;
@@ -274,7 +272,7 @@ export default function PayPage() {
                       <span>Settlement network</span>
                       <span className="font-medium text-foreground flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 rounded-full bg-green-500 inline-block" />
-                        {isArcChain ? "Arc Network — sub-second" : "Sepolia Testnet"}
+                        {getDeployedChainName()}
                       </span>
                     </div>
 
@@ -377,10 +375,10 @@ export default function PayPage() {
                         <Wallet className="h-5 w-5" />
                         Connect Wallet to Pay
                       </Button>
-                    ) : !isArcChain && isContractsDeployed ? (
-                      <Button variant="outline" className="w-full h-12 text-base gap-2" onClick={switchToArc}>
+                    ) : !isCorrectChain && isContractsDeployed ? (
+                      <Button variant="outline" className="w-full h-12 text-base gap-2" onClick={switchToDeployedChain}>
                         <RefreshCw className="h-4 w-4" />
-                        Switch to Arc Network
+                        Switch to {getDeployedChainName()}
                       </Button>
                     ) : (
                       <Button

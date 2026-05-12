@@ -96,6 +96,57 @@ export async function getTokenBalance(
   return result as bigint;
 }
 
+/** Deployed chain ID as a number (from VITE_CHAIN_ID, defaults to Sepolia) */
+export function getDeployedChainId(): number {
+  return parseInt(import.meta.env.VITE_CHAIN_ID ?? "11155111", 10);
+}
+
+/** Deployed chain ID as a 0x hex string (for wallet_switchEthereumChain) */
+export function getDeployedChainIdHex(): string {
+  return `0x${getDeployedChainId().toString(16)}`;
+}
+
+/** Human-readable name of the deployed chain */
+export function getDeployedChainName(): string {
+  const id = getDeployedChainId();
+  if (id === 4565) return "Arc Network Testnet";
+  if (id === 4564) return "Arc Network";
+  if (id === 11155111) return "Sepolia Testnet";
+  if (id === 1) return "Ethereum Mainnet";
+  if (id === 31337) return "Hardhat (Local)";
+  return `Chain ${id}`;
+}
+
+/** Block explorer base URL for the deployed chain */
+export function getExplorerUrl(): string {
+  const id = getDeployedChainId();
+  if (id === 4565) return "https://explorer.testnet.arc.network";
+  if (id === 4564) return "https://explorer.arc.network";
+  if (id === 11155111) return "https://sepolia.etherscan.io";
+  if (id === 1) return "https://etherscan.io";
+  return "https://sepolia.etherscan.io";
+}
+
+/** wallet_addEthereumChain params for the deployed chain */
+export function getDeployedChainParams() {
+  const id = getDeployedChainId();
+  if (id === 4565) return {
+    chainId: "0x11D5",
+    chainName: "Arc Network Testnet",
+    nativeCurrency: { name: "ARC", symbol: "ARC", decimals: 18 },
+    rpcUrls: ["https://rpc.testnet.arc.network"],
+    blockExplorerUrls: ["https://explorer.testnet.arc.network"],
+  };
+  if (id === 11155111) return {
+    chainId: "0xaa36a7",
+    chainName: "Sepolia Testnet",
+    nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://ethereum-sepolia-rpc.publicnode.com"],
+    blockExplorerUrls: ["https://sepolia.etherscan.io"],
+  };
+  return null;
+}
+
 /** Get contract addresses from Vite env vars (set after deployment) */
 export function getDeployedAddresses() {
   return {

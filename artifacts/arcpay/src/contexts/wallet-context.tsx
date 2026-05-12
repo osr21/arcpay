@@ -6,21 +6,29 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ARC_TESTNET, ARC_TESTNET_CHAIN_ID, getChainName, isArcNetwork } from "@/lib/arc-chain";
+import { getChainName } from "@/lib/arc-chain";
+import {
+  getDeployedChainIdHex,
+  getDeployedChainId,
+  getDeployedChainParams,
+} from "@/lib/onchain";
 
 type WalletState =
   | { status: "disconnected" }
   | { status: "connecting" }
-  | { status: "connected"; address: string; chainId: string; isArcNetwork: boolean }
+  | { status: "connected"; address: string; chainId: string; isCorrectChain: boolean }
   | { status: "error"; message: string };
 
 interface WalletContextValue {
   state: WalletState;
   connect: () => Promise<void>;
   disconnect: () => void;
-  switchToArc: () => Promise<void>;
+  switchToDeployedChain: () => Promise<void>;
   address: string | null;
   isConnected: boolean;
+  /** True when the wallet is on the same chain the contracts are deployed to */
+  isCorrectChain: boolean;
+  /** @deprecated use isCorrectChain */
   isArcChain: boolean;
   chainName: string | null;
 }
@@ -37,6 +45,11 @@ interface EIP1193Provider {
   removeListener: (event: string, handler: (...args: unknown[]) => void) => void;
 }
 
+function chainMatches(chainIdHex: string): boolean {
+  const walletId = parseInt(chainIdHex, 16);
+  return walletId === getDeployedChainId();
+}
+
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<WalletState>({ status: "disconnected" });
 
@@ -45,7 +58,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       status: "connected",
       address,
       chainId,
-      isArcNetwork: isArcNetwork(chainId),
+      isCorrectChain: chainMatches(chainId),
     });
   }, []);
 
@@ -69,7 +82,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setState((prev) => {
         if (prev.status === "connected") {
           const id = chainId as string;
-          return { ...prev, chainId: id, isArcNetwork: isArcNetwork(id) };
+          return { ...prev, chainId: id, isCorrectChain: chainMatches(id) };
         }
         return prev;
       });
@@ -118,44 +131,60 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setState({ status: "disconnected" });
   }, []);
 
-  const switchToArc = useCallback(async () => {
+  const switchToDeployedChain = useCallback(async () => {
     const ethereum = getEthereum();
     if (!ethereum) return;
+    const targetChainId = getDeployedChainIdHex();
     try {
       await ethereum.request({
         method: "wallet_switchEthereumChain",
-        params: [{ chainId: ARC_TESTNET_CHAIN_ID }],
+        params: [{ chainId: targetChainId }],
       });
     } catch (err: unknown) {
       const code = (err as { code?: number }).code;
       if (code === 4902) {
-        await ethereum.request({
-          method: "wallet_addEthereumChain",
-          params: [ARC_TESTNET],
-        });
-      } else {
-        throw err;
+        // Chain not in wallet — try to add it
+        const params = getDeployedChainParams();
+        if (params) {
+          try {
+            await ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [params],
+            });
+          } catch {
+            // User rejected adding the chain — silently ignore
+          }
+        }
       }
+      // User rejected the switch — silently ignore (no unhandled throw)
     }
   }, []);
 
   const address = state.status === "connected" ? state.address : null;
   const isConnected = state.status === "connected";
-  const isArcChain = state.status === "connected" ? state.isArcNetwork : false;
+  const isCorrectChain = state.status === "connected" ? state.isCorrectChain : false;
   const chainName =
     state.status === "connected" ? getChainName(state.chainId) : null;
 
   return (
     <WalletContext.Provider
-      value={{ state, connect, disconnect, switchToArc, address, isConnected, isArcChain, chainName }}
+      value={{
+        state, connect, disconnect,
+        switchToDeployedChain,
+        /** @deprecated */ switchToArc: switchToDeployedChain,
+        address, isConnected,
+        isCorrectChain,
+        isArcChain: isCorrectChain,
+        chainName,
+      } as WalletContextValue & { switchToArc: () => Promise<void> }}
     >
       {children}
     </WalletContext.Provider>
   );
 }
 
-export function useWallet(): WalletContextValue {
+export function useWallet(): WalletContextValue & { switchToArc: () => Promise<void>; switchToDeployedChain: () => Promise<void> } {
   const ctx = useContext(WalletContext);
   if (!ctx) throw new Error("useWallet must be used inside <WalletProvider>");
-  return ctx;
+  return ctx as WalletContextValue & { switchToArc: () => Promise<void>; switchToDeployedChain: () => Promise<void> };
 }
