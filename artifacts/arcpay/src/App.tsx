@@ -12,6 +12,7 @@ import InvoiceDetail from "./pages/invoices/detail";
 import PayPage from "./pages/pay";
 import ContractsPage from "./pages/contracts";
 import AnalyticsPage from "./pages/analytics";
+import MainnetPage from "./pages/mainnet";
 import { Layout } from "./components/layout";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ function Router() {
             <Route path="/invoices/new" component={InvoiceNew} />
             <Route path="/invoices/:id" component={InvoiceDetail} />
             <Route path="/analytics" component={AnalyticsPage} />
+            <Route path="/mainnet" component={MainnetPage} />
             <Route path="/contracts" component={ContractsPage} />
             <Route component={NotFound} />
           </Switch>

@@ -10,7 +10,12 @@ const NAV_LINKS = [
   { href: "/invoices",   label: "Invoices",        match: (l: string) => l.startsWith("/invoices") },
   { href: "/analytics",  label: "Analytics",       match: (l: string) => l === "/analytics" },
   { href: "/contracts",  label: "Smart Contracts", match: (l: string) => l === "/contracts" },
+  { href: "/mainnet",    label: "Mainnet Prep",    match: (l: string) => l === "/mainnet", badge: "NEW" },
 ];
+
+const CHAIN_ID = parseInt(import.meta.env.VITE_CHAIN_ID ?? "0");
+const NETWORK_LABEL = CHAIN_ID === 4564 ? "MAINNET" : CHAIN_ID === 5042002 ? "TESTNET" : "TESTNET";
+const NETWORK_GOLD = CHAIN_ID === 4564;
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -43,15 +48,17 @@ export function Layout({ children }: { children: ReactNode }) {
           </svg>
           <span style={{ fontWeight: 700, fontSize: 16, color: "var(--arc-white)", letterSpacing: "-0.02em" }}>ArcPay</span>
           <span style={{
-            fontSize: 9, fontFamily: "'Space Mono', monospace", color: "var(--arc-gold)",
-            background: "rgba(201,168,76,0.12)", border: "1px solid rgba(201,168,76,0.25)",
+            fontSize: 9, fontFamily: "'Space Mono', monospace",
+            color: NETWORK_GOLD ? "var(--arc-teal)" : "var(--arc-gold)",
+            background: NETWORK_GOLD ? "rgba(0,212,200,0.12)" : "rgba(201,168,76,0.12)",
+            border: NETWORK_GOLD ? "1px solid rgba(0,212,200,0.25)" : "1px solid rgba(201,168,76,0.25)",
             padding: "2px 6px", borderRadius: 3, letterSpacing: "0.1em",
-          }}>TESTNET</span>
+          }}>{NETWORK_LABEL}</span>
         </Link>
 
         {/* Nav links */}
         <nav style={{ display: "flex", alignItems: "center", gap: 4, flex: 1 }}>
-          {NAV_LINKS.map(({ href, label, match }) => {
+          {NAV_LINKS.map(({ href, label, match, badge }) => {
             const active = match(location);
             return (
               <Link key={href} href={href} style={{
@@ -64,8 +71,17 @@ export function Layout({ children }: { children: ReactNode }) {
                 border: active ? "1px solid var(--arc-border)" : "1px solid transparent",
                 textDecoration: "none",
                 transition: "all 0.15s",
+                display: "flex", alignItems: "center", gap: 6,
               }}>
                 {label}
+                {badge && (
+                  <span style={{
+                    fontSize: 8, fontFamily: "'Space Mono', monospace", fontWeight: 700,
+                    color: "var(--arc-teal)", background: "rgba(0,212,200,0.12)",
+                    border: "1px solid rgba(0,212,200,0.2)",
+                    padding: "1px 5px", borderRadius: 3, letterSpacing: "0.06em",
+                  }}>{badge}</span>
+                )}
               </Link>
             );
           })}
@@ -115,10 +131,10 @@ export function Layout({ children }: { children: ReactNode }) {
           <div style={{ position: "relative", width: 6, height: 6, flexShrink: 0 }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--arc-teal)", boxShadow: "0 0 4px var(--arc-teal)" }} />
           </div>
-          <span>Arc Testnet</span>
+          <span>{CHAIN_ID === 4564 ? "Arc Mainnet" : "Arc Testnet"}</span>
         </div>
         <span style={{ color: "var(--arc-border)" }}>|</span>
-        <span>Chain ID 5042002</span>
+        <span>Chain ID {CHAIN_ID === 4564 ? "4564" : "5042002"}</span>
         <span style={{ color: "var(--arc-border)" }}>|</span>
         <span>0.54s avg confirmation</span>
       </footer>

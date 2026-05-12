@@ -7,6 +7,7 @@ dotenv.config();
 const PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY ?? process.env.PRIVATE_KEY ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // hardhat default
 const SEPOLIA_RPC = process.env.SEPOLIA_RPC_URL ?? "https://rpc.ankr.com/eth_sepolia";
 const ARC_TESTNET_RPC = process.env.ARC_TESTNET_RPC_URL ?? "https://rpc.testnet.arc.network";
+const ARC_MAINNET_RPC = process.env.ARC_MAINNET_RPC_URL ?? "https://rpc.arc.network";
 
 const config: HardhatUserConfig = {
   solidity: {
@@ -38,6 +39,11 @@ const config: HardhatUserConfig = {
       url: ARC_TESTNET_RPC,
       accounts: [PRIVATE_KEY],
       chainId: 5042002,
+    },
+    arcMainnet: {
+      url: ARC_MAINNET_RPC,
+      accounts: [PRIVATE_KEY],
+      chainId: 4564,
     },
   },
   etherscan: {

@@ -14,6 +14,12 @@ const TOKEN_ADDRESSES: Record<string, { usdc: string; eurc: string }> = {
     usdc: process.env.ARC_USDC_ADDRESS ?? "0x3600000000000000000000000000000000000000",
     eurc: process.env.ARC_EURC_ADDRESS ?? "0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a",
   },
+  // Arc Network Mainnet — confirm addresses with Arc/Circle team before deploying
+  // Set ARC_MAINNET_USDC_ADDRESS and ARC_MAINNET_EURC_ADDRESS in contracts/.env
+  arcMainnet: {
+    usdc: process.env.ARC_MAINNET_USDC_ADDRESS ?? (() => { throw new Error("ARC_MAINNET_USDC_ADDRESS not set. Confirm mainnet USDC address with Arc/Circle team, then set it in contracts/.env"); })(),
+    eurc: process.env.ARC_MAINNET_EURC_ADDRESS ?? (() => { throw new Error("ARC_MAINNET_EURC_ADDRESS not set. Confirm mainnet EURC address with Arc/Circle team, then set it in contracts/.env"); })(),
+  },
   // Local Hardhat network — deploy mock ERC-20 tokens
   hardhat: { usdc: "", eurc: "" },
   localhost: { usdc: "", eurc: "" },
